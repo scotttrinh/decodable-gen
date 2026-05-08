@@ -1,16 +1,17 @@
 import { notFound } from "next/navigation"
 
 import { BookStudio } from "@/components/book-studio"
-import { ensureSeededWorkspace, getWorkspaceView } from "@/lib/store"
+import { getWorkspace } from "@/data/workspace-bootstrap"
 
 export default async function BookEditorPage({
   params,
 }: {
   params: Promise<{ bookId: string }>
 }) {
-  ensureSeededWorkspace()
+  const ws = getWorkspace()
+  ws.ensureSeeded()
   const { bookId } = await params
-  const workspace = getWorkspaceView(bookId)
+  const workspace = ws.view(bookId)
   if (!workspace.selectedBook || workspace.selectedBook.id !== bookId) notFound()
 
   return (

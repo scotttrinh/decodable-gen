@@ -1,6 +1,6 @@
 import { createGateway, gateway, type ImageModel } from "ai"
 
-import type { GenerationStep } from "@/lib/book-types"
+import type { GenerationStep } from "@/modules/generation/types"
 
 export type GenerationModelTarget = GenerationStep | "exportSummary"
 export type AssetImageModelTarget = "asset-character" | "asset-setting"

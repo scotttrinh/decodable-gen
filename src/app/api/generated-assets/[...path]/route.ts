@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises"
 
-import { guessMediaTypeFromPath, resolveGeneratedAssetPath } from "@/lib/generated-assets"
+import { guessMediaTypeFromPath, resolveGeneratedAssetPath } from "@/modules/generation/assets-fs"
 
 export async function GET(_request: Request, context: RouteContext<"/api/generated-assets/[...path]">) {
   const { path } = await context.params

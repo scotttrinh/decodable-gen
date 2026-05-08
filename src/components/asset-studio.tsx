@@ -37,11 +37,13 @@ import {
   getAssetProjectImageOutput,
   getDefaultAssetLayoutSpec,
   isAssetProjectImageOutput,
-  type AssetProjectImageOutput,
-  type AssetProjectKind,
-  type AssetProjectOutput,
-} from "@/lib/asset-project"
-import type { BookWorkspace } from "@/lib/book-types"
+} from "@/modules/asset/prompt"
+import type {
+  AssetProjectImageOutput,
+  AssetProjectKind,
+  AssetProjectOutput,
+} from "@/modules/asset/types"
+import type { BookWorkspaceView as BookWorkspace } from "@/modules/workspace/types"
 import { toast } from "sonner"
 
 type AssetStudioProps = {

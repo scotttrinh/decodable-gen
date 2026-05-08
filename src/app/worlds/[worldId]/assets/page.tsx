@@ -1,16 +1,17 @@
 import { notFound } from "next/navigation"
 
 import { AssetStudio } from "@/components/asset-studio"
-import { ensureSeededWorkspace, getWorkspaceView } from "@/lib/store"
+import { getWorkspace } from "@/data/workspace-bootstrap"
 
 export default async function WorldAssetsPage({
   params,
 }: {
   params: Promise<{ worldId: string }>
 }) {
-  ensureSeededWorkspace()
+  const ws = getWorkspace()
+  ws.ensureSeeded()
   const { worldId } = await params
-  const workspace = getWorkspaceView()
+  const workspace = ws.view()
   const world = workspace.worlds.find((entry) => entry.id === worldId)
   if (!world) notFound()
 

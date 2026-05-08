@@ -8,7 +8,7 @@ import {
 } from "@react-pdf/renderer"
 
 import { getBookletPageOrder, type BookletPage } from "@/lib/booklet"
-import type { BookSnapshot } from "@/lib/book-types"
+import type { BookSnapshot } from "@/modules/book/types"
 
 const trimWidth = 288
 const trimHeight = 432

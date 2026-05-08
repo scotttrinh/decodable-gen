@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 
 import { getBookletPageOrder } from "@/lib/booklet"
-import type { Page } from "@/lib/book-types"
+import type { Page } from "@/modules/book/types"
 
 function page(order: number): Page {
   return {

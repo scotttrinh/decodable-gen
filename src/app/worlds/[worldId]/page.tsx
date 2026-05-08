@@ -1,17 +1,18 @@
 import { notFound } from "next/navigation"
 
 import { WorldHome } from "@/components/world-home"
-import { ensureSeededWorkspace, getWorkspaceView } from "@/lib/store"
+import { getWorkspace } from "@/data/workspace-bootstrap"
 
 export default async function WorldPage({
   params,
 }: {
   params: Promise<{ worldId: string }>
 }) {
-  ensureSeededWorkspace()
+  const ws = getWorkspace()
+  ws.ensureSeeded()
   const { worldId } = await params
-  const workspace = getWorkspaceView()
-  if (!workspace.worlds.some((world) => world.id === worldId)) notFound()
+  const view = ws.view()
+  if (!view.worlds.some((world) => world.id === worldId)) notFound()
 
-  return <WorldHome key={worldId} workspace={workspace} worldId={worldId} />
+  return <WorldHome key={worldId} workspace={view} worldId={worldId} />
 }

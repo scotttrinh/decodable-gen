@@ -9,7 +9,7 @@ import { toast } from "sonner"
 import { createBookAction } from "@/app/actions"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import type { BookWorkspace } from "@/lib/book-types"
+import type { BookWorkspaceView as BookWorkspace } from "@/modules/workspace/types"
 
 type BookLibraryProps = {
   workspace: BookWorkspace

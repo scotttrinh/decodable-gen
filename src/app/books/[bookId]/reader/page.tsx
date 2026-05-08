@@ -2,7 +2,7 @@ import { notFound } from "next/navigation"
 import Link from "next/link"
 
 import { Separator } from "@/components/ui/separator"
-import { getBookSnapshot } from "@/lib/store"
+import { getWorkspace } from "@/data/workspace-bootstrap"
 
 export default async function BookReaderPage({
   params,
@@ -10,7 +10,7 @@ export default async function BookReaderPage({
   params: Promise<{ bookId: string }>
 }) {
   const { bookId } = await params
-  const snapshot = getBookSnapshot(bookId)
+  const snapshot = getWorkspace().bookSnapshot(bookId)
   if (!snapshot) notFound()
 
   const pages = [...snapshot.pages].sort((a, b) => a.order - b.order)

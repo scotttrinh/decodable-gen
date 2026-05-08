@@ -1,9 +1,8 @@
 import { BookLibrary } from "@/components/book-library"
-import { ensureSeededWorkspace, getWorkspaceView } from "@/lib/store"
+import { getWorkspace } from "@/data/workspace-bootstrap"
 
 export default async function BooksPage() {
-  ensureSeededWorkspace()
-  const workspace = getWorkspaceView()
-
-  return <BookLibrary workspace={workspace} />
+  const ws = getWorkspace()
+  ws.ensureSeeded()
+  return <BookLibrary workspace={ws.view()} />
 }

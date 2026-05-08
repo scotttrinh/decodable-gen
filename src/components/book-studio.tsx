@@ -36,7 +36,9 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Textarea } from "@/components/ui/textarea"
 import { toast } from "sonner"
-import type { BookWorkspace, GenerationStep, Page, Version } from "@/lib/book-types"
+import type { BookWorkspaceView as BookWorkspace } from "@/modules/workspace/types"
+import type { Page, Version } from "@/modules/book/types"
+import type { GenerationStep } from "@/modules/generation/types"
 import { getReadingOrderPages } from "@/lib/booklet"
 
 type BookStudioProps = {

@@ -1,9 +1,8 @@
 import { WorldLibrary } from "@/components/world-library"
-import { ensureSeededWorkspace, getWorkspaceView } from "@/lib/store"
+import { getWorkspace } from "@/data/workspace-bootstrap"
 
 export default async function WorldsPage() {
-  ensureSeededWorkspace()
-  const workspace = getWorkspaceView()
-
-  return <WorldLibrary workspace={workspace} />
+  const workspace = getWorkspace()
+  workspace.ensureSeeded()
+  return <WorldLibrary workspace={workspace.view()} />
 }

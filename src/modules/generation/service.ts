@@ -1,21 +1,14 @@
 import { generateImage, generateObject, generateText } from "ai"
 import { z } from "zod"
 
-import {
-  characterSchema,
-  illustrationSchema,
-  pageSchema,
-  readingLevelSchema,
-  settingSchema,
-  type BookSnapshot,
-  type GenerationJob,
-  type GenerationStep,
-} from "@/lib/book-types"
-import {
-  composeAssetPrompt,
-  getAssetProjectImageOutput,
-  type AssetProject,
-} from "@/lib/asset-project"
+import { readingLevelSchema, type BookSnapshot } from "@/modules/book/types"
+import { characterSchema } from "@/modules/canon/types"
+import { settingSchema } from "@/modules/canon/types"
+import { pageSchema } from "@/modules/book/types"
+import { illustrationSchema, type GenerationJob, type GenerationStep } from "@/modules/generation/types"
+import { composeAssetPrompt } from "@/modules/asset/prompt"
+import { getAssetProjectImageOutput } from "@/modules/asset/prompt"
+import type { AssetProject } from "@/modules/asset/types"
 import {
   getAssetImageModel,
   getAssetImageModelId,
@@ -27,8 +20,10 @@ import {
 import {
   readGeneratedAssetFile,
   saveGeneratedAssetFile,
-} from "@/lib/generated-assets"
-import { recordGenerationJob, saveAssetProjectSnapshot, saveBookSnapshot } from "@/lib/store"
+} from "@/modules/generation/assets-fs"
+import { saveBookSnapshot } from "@/modules/book/service"
+import { saveAssetProject } from "@/modules/asset/service"
+import type { Workspace } from "@/modules/workspace/facade"
 
 function now() {
   return new Date().toISOString()
@@ -168,7 +163,6 @@ function makeAssetJob(
   return {
     id: `job-${crypto.randomUUID()}`,
     bookId: project.bookId,
-    // The generation job remains book-scoped, but the asset file lives under the world.
     step: "asset-sheet" as const,
     model: getGenerationModelId("asset-sheet"),
     prompt,
@@ -217,7 +211,12 @@ function buildFallbackAssetImage(project: AssetProject, prompt: string, sourceLa
   return new TextEncoder().encode(markup)
 }
 
+export function recordGenerationJob(workspace: Workspace, job: GenerationJob) {
+  return workspace.generationJobs.upsert(job)
+}
+
 export async function runGenerationStep(
+  workspace: Workspace,
   snapshot: BookSnapshot,
   step: GenerationStep,
 ) {
@@ -229,7 +228,7 @@ export async function runGenerationStep(
     bookId: snapshot.book.id,
     draftId: snapshot.draft.id,
   })
-  recordGenerationJob(job)
+  recordGenerationJob(workspace, job)
 
   const fallback = fallbackStep(snapshot, step)
 
@@ -408,8 +407,8 @@ export async function runGenerationStep(
     status: "complete",
     updatedAt: now(),
   }
-  recordGenerationJob(completedJob)
-  saveBookSnapshot({
+  recordGenerationJob(workspace, completedJob)
+  saveBookSnapshot(workspace, {
     ...resultSnapshot,
     book: {
       ...resultSnapshot.book,
@@ -447,6 +446,7 @@ export async function generateBookExportSummary(snapshot: BookSnapshot) {
 }
 
 export async function runAssetProjectGeneration(
+  workspace: Workspace,
   project: AssetProject,
   options: {
     adjustments?: string
@@ -463,7 +463,7 @@ export async function runAssetProjectGeneration(
     mode: options.mode ?? "generate",
     adjustments: options.adjustments?.trim() ?? "",
   })
-  recordGenerationJob(job)
+  recordGenerationJob(workspace, job)
 
   const existingImage = getAssetProjectImageOutput(project)
   const previousImage =
@@ -519,9 +519,9 @@ export async function runAssetProjectGeneration(
     status: "complete" as const,
     updatedAt: now(),
   }
-  recordGenerationJob(completedJob)
+  recordGenerationJob(workspace, completedJob)
 
-  const updatedProject = {
+  const updatedProject: AssetProject = {
     ...project,
     prompt,
     generatedOutput: {
@@ -533,10 +533,10 @@ export async function runAssetProjectGeneration(
       tweaks: options.adjustments?.trim() ?? "",
       model: getAssetImageModelId(target),
     },
-    status: "draft" as const,
+    status: "draft",
     updatedAt: now(),
   }
-  saveAssetProjectSnapshot(updatedProject)
+  saveAssetProject(workspace, updatedProject)
 
   return {
     project: updatedProject,

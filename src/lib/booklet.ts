@@ -1,4 +1,4 @@
-import type { Page } from "@/lib/book-types"
+import type { Page } from "@/modules/book/types"
 
 export type BookletPage = {
   id: string

@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation"
 
 export default async function AssetsPage({
+  searchParams,
 }: {
   searchParams?: Promise<{ world?: string }>
 }) {

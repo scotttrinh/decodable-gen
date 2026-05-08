@@ -1,4 +1,4 @@
-import { getBookSnapshot } from "@/lib/store"
+import { getWorkspace } from "@/data/workspace-bootstrap"
 import { renderBookPdfBuffer } from "@/lib/pdf"
 
 export async function GET(
@@ -6,7 +6,7 @@ export async function GET(
   { params }: { params: Promise<{ bookId: string }> },
 ) {
   const { bookId } = await params
-  const snapshot = getBookSnapshot(bookId)
+  const snapshot = getWorkspace().bookSnapshot(bookId)
   if (!snapshot) {
     return new Response("Not Found", { status: 404 })
   }

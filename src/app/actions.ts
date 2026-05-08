@@ -3,43 +3,47 @@
 import { revalidatePath } from "next/cache"
 import { z } from "zod"
 
+import { getWorkspace } from "@/data/workspace-bootstrap"
 import {
   generationStepSchema,
-  readingLevelSchema,
-} from "@/lib/book-types"
+} from "@/modules/generation/types"
+import { readingLevelSchema } from "@/modules/book/types"
 import {
   assetLayoutSpecSchema,
   assetProjectKindSchema,
-  getAssetProjectImageOutput,
   assetProjectOutputSchema,
-  createAssetProject,
-} from "@/lib/asset-project"
+} from "@/modules/asset/types"
+import { getAssetProjectImageOutput } from "@/modules/asset/prompt"
 import {
-  getWorkspaceView,
-  createAssetProjectVersion,
-  createBook,
-  createCharacter,
-  createSetting,
   createWorld,
-  getAssetProjectSnapshot,
-  lockAssetProjectVersion,
-  restoreAssetProjectVersion,
-  updateCharacterRecord,
-  updateAssetProjectRecord,
-  updateWorldRecord,
-  updateBook,
-  updateSettingRecord,
-  upsertAssetProject,
+  updateWorld,
+} from "@/modules/world/service"
+import {
+  createBook,
   createVersionFromDraft,
-  getBookSnapshot,
   lockVersion,
   restoreVersion,
+  updateBook,
   updateBookTitle,
   updateDraftNotes,
-  updatePageRecord,
+  updatePage,
   updateReadingMetadata,
-} from "@/lib/store"
-import { runAssetProjectGeneration, runGenerationStep } from "@/lib/generation"
+} from "@/modules/book/service"
+import {
+  createCharacter,
+  createSetting,
+  updateCharacter,
+  updateSetting,
+} from "@/modules/canon/service"
+import {
+  createAssetProjectVersion,
+  lockAssetProjectVersion,
+  restoreAssetProjectVersion,
+  saveAssetProject,
+  updateAssetProject,
+} from "@/modules/asset/service"
+import { buildAssetProjectDraft } from "@/modules/asset/prompt"
+import { runAssetProjectGeneration, runGenerationStep } from "@/modules/generation/service"
 
 const bookFormSchema = z.object({
   bookId: z.string(),
@@ -132,10 +136,12 @@ function splitList(value: string) {
 }
 
 export async function saveBookDraftAction(formData: unknown) {
+  const ws = getWorkspace()
   const parsed = bookFormSchema.parse(formData)
-  const snapshot = getBookSnapshot(parsed.bookId)
-  updateBookTitle(parsed.bookId, parsed.title, parsed.subtitle, parsed.summary)
+  const snapshot = ws.bookSnapshot(parsed.bookId)
+  updateBookTitle(ws, parsed.bookId, parsed.title, parsed.subtitle, parsed.summary)
   updateReadingMetadata(
+    ws,
     parsed.bookId,
     parsed.readingLevel,
     splitList(parsed.phonicsFocus),
@@ -143,13 +149,14 @@ export async function saveBookDraftAction(formData: unknown) {
     parsed.targetPageCount,
   )
   updateDraftNotes(
+    ws,
     parsed.bookId,
     parsed.notes,
     splitList(parsed.outline),
     splitList(parsed.illustrationNotes),
     ["web", "pdf"],
   )
-  updateBook(parsed.bookId, (book) => ({
+  updateBook(ws, parsed.bookId, (book) => ({
     ...book,
     status: "draft",
     updatedAt: new Date().toISOString(),
@@ -166,9 +173,10 @@ export async function saveBookDraftAction(formData: unknown) {
 }
 
 export async function savePageAction(formData: unknown) {
+  const ws = getWorkspace()
   const parsed = pageFormSchema.parse(formData)
-  const snapshot = getBookSnapshot(parsed.bookId)
-  updatePageRecord(parsed.bookId, parsed.pageId, {
+  const snapshot = ws.bookSnapshot(parsed.bookId)
+  updatePage(ws, parsed.bookId, parsed.pageId, {
     title: parsed.title,
     text: parsed.text,
     illustrationPrompt: parsed.illustrationPrompt,
@@ -177,7 +185,7 @@ export async function savePageAction(formData: unknown) {
     characterIds: parsed.characterIds,
     settingIds: parsed.settingIds,
   })
-  updateBook(parsed.bookId, (book) => ({
+  updateBook(ws, parsed.bookId, (book) => ({
     ...book,
     status: "draft",
     updatedAt: new Date().toISOString(),
@@ -194,8 +202,9 @@ export async function savePageAction(formData: unknown) {
 }
 
 export async function createBookAction(input: unknown) {
+  const ws = getWorkspace()
   const parsed = bookCreateSchema.parse(input ?? {})
-  const book = createBook({
+  const book = createBook(ws, {
     title: parsed.title,
     worldId: parsed.worldId,
   })
@@ -209,8 +218,9 @@ export async function createBookAction(input: unknown) {
 }
 
 export async function createWorldAction(input: unknown) {
+  const ws = getWorkspace()
   const parsed = worldCreateSchema.parse(input ?? {})
-  const world = createWorld({
+  const world = createWorld(ws, {
     name: parsed.name,
     description: parsed.description,
   })
@@ -220,8 +230,9 @@ export async function createWorldAction(input: unknown) {
 }
 
 export async function saveWorldAction(formData: unknown) {
+  const ws = getWorkspace()
   const parsed = worldFormSchema.parse(formData)
-  updateWorldRecord(parsed.worldId, {
+  updateWorld(ws, parsed.worldId, {
     name: parsed.name,
     description: parsed.description,
     tagline: parsed.tagline || undefined,
@@ -238,15 +249,21 @@ export async function saveWorldAction(formData: unknown) {
   return { ok: true }
 }
 
-export async function createCharacterAction(input: { worldId: string; bookId?: string; name?: string; description?: string }) {
-  const workspace = getWorkspaceView(input.bookId)
+export async function createCharacterAction(input: {
+  worldId: string
+  bookId?: string
+  name?: string
+  description?: string
+}) {
+  const ws = getWorkspace()
+  const view = ws.view(input.bookId)
   const bookId =
     input.bookId ??
-    workspace.books.find((entry) => entry.worldId === input.worldId)?.id ??
-    workspace.selectedBookId ??
+    view.books.find((entry) => entry.worldId === input.worldId)?.id ??
+    view.selectedBookId ??
     ""
   if (!bookId) throw new Error("Create a book in this world before adding characters")
-  const character = createCharacter({
+  const character = createCharacter(ws, {
     worldId: input.worldId,
     bookId,
     name: input.name,
@@ -259,15 +276,21 @@ export async function createCharacterAction(input: { worldId: string; bookId?: s
   return character
 }
 
-export async function createSettingAction(input: { worldId: string; bookId?: string; name?: string; description?: string }) {
-  const workspace = getWorkspaceView(input.bookId)
+export async function createSettingAction(input: {
+  worldId: string
+  bookId?: string
+  name?: string
+  description?: string
+}) {
+  const ws = getWorkspace()
+  const view = ws.view(input.bookId)
   const bookId =
     input.bookId ??
-    workspace.books.find((entry) => entry.worldId === input.worldId)?.id ??
-    workspace.selectedBookId ??
+    view.books.find((entry) => entry.worldId === input.worldId)?.id ??
+    view.selectedBookId ??
     ""
   if (!bookId) throw new Error("Create a book in this world before adding settings")
-  const setting = createSetting({
+  const setting = createSetting(ws, {
     worldId: input.worldId,
     bookId,
     name: input.name,
@@ -281,15 +304,16 @@ export async function createSettingAction(input: { worldId: string; bookId?: str
 }
 
 export async function createAssetProjectAction(input: unknown) {
+  const ws = getWorkspace()
   const parsed = assetProjectCreateSchema.parse(input)
-  const project = createAssetProject({
+  const project = buildAssetProjectDraft({
     bookId: parsed.bookId,
     worldId: parsed.worldId,
     assetId: parsed.assetId,
     kind: parsed.kind,
     description: parsed.description ?? "",
   })
-  upsertAssetProject(project)
+  saveAssetProject(ws, project)
   revalidatePath("/")
   revalidatePath("/assets")
   revalidatePath(`/worlds/${parsed.worldId}`)
@@ -298,8 +322,9 @@ export async function createAssetProjectAction(input: unknown) {
 }
 
 export async function saveAssetProjectAction(formData: unknown) {
+  const ws = getWorkspace()
   const parsed = assetProjectFormSchema.parse(formData)
-  updateAssetProjectRecord(parsed.projectId, {
+  const updated = updateAssetProject(ws, parsed.projectId, {
     name: parsed.name,
     description: parsed.description,
     styleGuide: parsed.styleGuide,
@@ -311,39 +336,43 @@ export async function saveAssetProjectAction(formData: unknown) {
   })
   revalidatePath("/")
   revalidatePath("/assets")
-  revalidatePath(`/worlds/${snapshot.project.worldId}`)
-  revalidatePath(`/worlds/${snapshot.project.worldId}/assets`)
+  revalidatePath(`/worlds/${updated.worldId}`)
+  revalidatePath(`/worlds/${updated.worldId}/assets`)
   return { ok: true }
 }
 
 export async function createAssetProjectVersionAction(input: unknown) {
+  const ws = getWorkspace()
   const parsed = assetProjectVersionSchema.parse(input)
-  const version = createAssetProjectVersion(parsed.projectId, parsed.label)
+  const version = createAssetProjectVersion(ws, parsed.projectId, parsed.label)
   revalidatePath("/")
   revalidatePath("/assets")
   return version
 }
 
 export async function restoreAssetProjectVersionAction(input: { versionId: string }) {
-  const restored = restoreAssetProjectVersion(input.versionId)
+  const ws = getWorkspace()
+  const restored = restoreAssetProjectVersion(ws, input.versionId)
   revalidatePath("/")
   revalidatePath("/assets")
   return restored
 }
 
 export async function lockAssetProjectVersionAction(input: { versionId: string; locked: boolean }) {
-  const version = lockAssetProjectVersion(input.versionId, input.locked)
+  const ws = getWorkspace()
+  const version = lockAssetProjectVersion(ws, input.versionId, input.locked)
   revalidatePath("/")
   revalidatePath("/assets")
   return version
 }
 
 export async function generateAssetProjectAction(input: unknown) {
+  const ws = getWorkspace()
   const parsed = assetProjectGenerationSchema.parse(input)
-  const snapshot = getAssetProjectSnapshot(parsed.projectId)
+  const snapshot = ws.assetProjectSnapshot(parsed.projectId)
   if (!snapshot) throw new Error("Asset project not found")
 
-  const currentProject = updateAssetProjectRecord(parsed.projectId, {
+  const currentProject = updateAssetProject(ws, parsed.projectId, {
     name: parsed.name,
     description: parsed.description,
     styleGuide: parsed.styleGuide,
@@ -357,7 +386,7 @@ export async function generateAssetProjectAction(input: unknown) {
     },
   })
 
-  const result = await runAssetProjectGeneration(currentProject, {
+  const result = await runAssetProjectGeneration(ws, currentProject, {
     mode: parsed.mode,
     adjustments: parsed.adjustments,
   })
@@ -367,7 +396,8 @@ export async function generateAssetProjectAction(input: unknown) {
 }
 
 export async function linkAssetProjectImageAction(input: { projectId: string }) {
-  const snapshot = getAssetProjectSnapshot(input.projectId)
+  const ws = getWorkspace()
+  const snapshot = ws.assetProjectSnapshot(input.projectId)
   if (!snapshot) throw new Error("Asset project not found")
 
   const output = snapshot.project.generatedOutput
@@ -375,35 +405,35 @@ export async function linkAssetProjectImageAction(input: { projectId: string }) 
     throw new Error("Generate an image before linking it to the character or setting")
   }
 
-  const workspace = getWorkspaceView(snapshot.project.bookId)
+  const view = ws.view(snapshot.project.bookId)
   const worldId = snapshot.project.worldId
   const assetName = snapshot.project.name.trim().toLowerCase()
   const assetId = snapshot.project.assetId
 
   if (snapshot.project.kind === "character") {
     const character =
-      workspace.characters.find((entry) => entry.id === assetId) ??
-      workspace.characters.find(
+      view.characters.find((entry) => entry.id === assetId) ??
+      view.characters.find(
         (entry) => entry.worldId === worldId && entry.name.trim().toLowerCase() === assetName,
       )
     if (!character) throw new Error("Matching character not found")
     if (character.id !== assetId) {
-      updateAssetProjectRecord(snapshot.project.id, { assetId: character.id })
+      updateAssetProject(ws, snapshot.project.id, { assetId: character.id })
     }
-    updateCharacterRecord(snapshot.project.bookId, character.id, {
+    updateCharacter(ws, snapshot.project.bookId, character.id, {
       referenceImageUrl: output.imageUrl,
     })
   } else {
     const setting =
-      workspace.settings.find((entry) => entry.id === assetId) ??
-      workspace.settings.find(
+      view.settings.find((entry) => entry.id === assetId) ??
+      view.settings.find(
         (entry) => entry.worldId === worldId && entry.name.trim().toLowerCase() === assetName,
       )
     if (!setting) throw new Error("Matching setting not found")
     if (setting.id !== assetId) {
-      updateAssetProjectRecord(snapshot.project.id, { assetId: setting.id })
+      updateAssetProject(ws, snapshot.project.id, { assetId: setting.id })
     }
-    updateSettingRecord(snapshot.project.bookId, setting.id, {
+    updateSetting(ws, snapshot.project.bookId, setting.id, {
       referenceImageUrl: output.imageUrl,
     })
   }
@@ -417,8 +447,9 @@ export async function linkAssetProjectImageAction(input: { projectId: string }) 
 }
 
 export async function createVersionAction(input: { bookId: string; label: string }) {
-  const version = createVersionFromDraft(input.bookId, input.label)
-  const snapshot = getBookSnapshot(input.bookId)
+  const ws = getWorkspace()
+  const version = createVersionFromDraft(ws, input.bookId, input.label)
+  const snapshot = ws.bookSnapshot(input.bookId)
   revalidatePath("/")
   revalidatePath("/books")
   if (snapshot) {
@@ -431,8 +462,9 @@ export async function createVersionAction(input: { bookId: string; label: string
 }
 
 export async function restoreVersionAction(input: { versionId: string }) {
-  const restored = restoreVersion(input.versionId)
-  const snapshot = getBookSnapshot(restored.bookId)
+  const ws = getWorkspace()
+  const restored = restoreVersion(ws, input.versionId)
+  const snapshot = ws.bookSnapshot(restored.bookId)
   revalidatePath("/")
   revalidatePath("/books")
   if (snapshot) {
@@ -445,8 +477,9 @@ export async function restoreVersionAction(input: { versionId: string }) {
 }
 
 export async function lockVersionAction(input: { versionId: string; locked: boolean }) {
-  const version = lockVersion(input.versionId, input.locked)
-  const snapshot = getBookSnapshot(version.bookId)
+  const ws = getWorkspace()
+  const version = lockVersion(ws, input.versionId, input.locked)
+  const snapshot = ws.bookSnapshot(version.bookId)
   revalidatePath("/")
   revalidatePath("/books")
   if (snapshot) {
@@ -458,10 +491,14 @@ export async function lockVersionAction(input: { versionId: string; locked: bool
   return version
 }
 
-export async function generateStepAction(input: { bookId: string; step: z.infer<typeof generationStepSchema> }) {
-  const snapshot = getBookSnapshot(input.bookId)
+export async function generateStepAction(input: {
+  bookId: string
+  step: z.infer<typeof generationStepSchema>
+}) {
+  const ws = getWorkspace()
+  const snapshot = ws.bookSnapshot(input.bookId)
   if (!snapshot) throw new Error("Book not found")
-  const result = await runGenerationStep(snapshot, input.step)
+  const result = await runGenerationStep(ws, snapshot, input.step)
   revalidatePath("/")
   revalidatePath("/books")
   revalidatePath(`/worlds/${snapshot.book.worldId}`)

@@ -24,7 +24,8 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
-import type { BookWorkspace, World } from "@/lib/book-types"
+import type { BookWorkspaceView as BookWorkspace } from "@/modules/workspace/types"
+import type { World } from "@/modules/world/types"
 
 type WorldHomeProps = {
   workspace: BookWorkspace
