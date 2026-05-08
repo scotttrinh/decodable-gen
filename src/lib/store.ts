@@ -2,7 +2,17 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } fr
 import { join } from "node:path"
 
 import {
+  assetProjectSchema,
+  assetProjectVersionSchema,
+  type AssetProject,
+  type AssetProjectVersion,
+  composeAssetPrompt,
+  createAssetProjectVersionSnapshot,
+  createAssetProject,
+} from "@/lib/asset-project"
+import {
   bookSchema,
+  defaultExportFormats,
   chapterSchema,
   characterSchema,
   draftSchema,
@@ -29,6 +39,8 @@ type EntityType =
   | "book"
   | "draft"
   | "version"
+  | "assetProject"
+  | "assetProjectVersion"
   | "chapter"
   | "page"
   | "character"
@@ -50,6 +62,20 @@ type StoreIndex = {
   entityIdsByType: Record<EntityType, string[]>
 }
 
+const entityTypes: EntityType[] = [
+  "book",
+  "draft",
+  "version",
+  "assetProject",
+  "assetProjectVersion",
+  "chapter",
+  "page",
+  "character",
+  "setting",
+  "illustration",
+  "generationJob",
+]
+
 const DATA_DIR = join(process.cwd(), ".data")
 const RECORDS_PATH = join(DATA_DIR, "records.jsonl")
 const INDEX_PATH = join(DATA_DIR, "index.json")
@@ -57,18 +83,26 @@ const INDEX_PATH = join(DATA_DIR, "index.json")
 const emptyIndex = (): StoreIndex => ({
   updatedAt: new Date().toISOString(),
   latestByEntityKey: {},
-  entityIdsByType: {
-    book: [],
-    draft: [],
-    version: [],
-    chapter: [],
-    page: [],
-    character: [],
-    setting: [],
-    illustration: [],
-    generationJob: [],
-  },
+  entityIdsByType: Object.fromEntries(entityTypes.map((entityType) => [entityType, []])) as unknown as Record<
+    EntityType,
+    string[]
+  >,
 })
+
+function normalizeIndex(index: Partial<StoreIndex>): StoreIndex {
+  const entityIdsByType = Object.fromEntries(
+    entityTypes.map((entityType) => [
+      entityType,
+      Array.isArray(index.entityIdsByType?.[entityType]) ? index.entityIdsByType[entityType] : [],
+    ]),
+  ) as unknown as Record<EntityType, string[]>
+
+  return {
+    updatedAt: typeof index.updatedAt === "string" ? index.updatedAt : new Date().toISOString(),
+    latestByEntityKey: index.latestByEntityKey ?? {},
+    entityIdsByType,
+  }
+}
 
 function ensureDataDir() {
   if (!existsSync(DATA_DIR)) mkdirSync(DATA_DIR, { recursive: true })
@@ -83,7 +117,7 @@ function readIndex(): StoreIndex {
   if (!existsSync(INDEX_PATH)) return emptyIndex()
 
   try {
-    return JSON.parse(readFileSync(INDEX_PATH, "utf8")) as StoreIndex
+    return normalizeIndex(JSON.parse(readFileSync(INDEX_PATH, "utf8")) as Partial<StoreIndex>)
   } catch {
     return emptyIndex()
   }
@@ -91,7 +125,7 @@ function readIndex(): StoreIndex {
 
 function writeIndex(index: StoreIndex) {
   ensureDataDir()
-  writeFileSync(INDEX_PATH, `${JSON.stringify(index, null, 2)}\n`)
+  writeFileSync(INDEX_PATH, `${JSON.stringify(normalizeIndex(index), null, 2)}\n`)
 }
 
 function appendRecord(record: JsonlRecord) {
@@ -108,6 +142,14 @@ function appendRecord(record: JsonlRecord) {
 
 function getNow() {
   return new Date().toISOString()
+}
+
+function makeSlug(value: string) {
+  return value
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "") || `book-${crypto.randomUUID().slice(0, 8)}`
 }
 
 function readRecords(): JsonlRecord[] {
@@ -371,6 +413,51 @@ function seedWorkspace() {
     updatedAt: now,
   }
 
+  const assetProjects = [
+    createAssetProject({
+      bookId,
+      kind: "character",
+      name: "Milo",
+      description: "A young child who learns to trust small acts of kindness.",
+      continuityNotes: "Always carries the lantern with both hands when excited.",
+    }),
+    createAssetProject({
+      bookId,
+      kind: "character",
+      name: "Fox",
+      description: "A fox with calm eyes and a feather scarf who helps Milo through dark places.",
+      continuityNotes: "Fox stays on Milo's left side during travel scenes.",
+    }),
+    createAssetProject({
+      bookId,
+      kind: "character",
+      name: "Cat",
+      description: "A sleepy cat who warms up to the lantern light.",
+      continuityNotes: "Cat is drawn smaller than Milo and often resting.",
+    }),
+    createAssetProject({
+      bookId,
+      kind: "setting",
+      name: "Blue Cave",
+      description: "A stone tunnel with sparkling dust and gentle echoes.",
+      continuityNotes: "Cool blues, faint water drip, and starry mineral sparkles should remain visible.",
+    }),
+    createAssetProject({
+      bookId,
+      kind: "setting",
+      name: "Roof Garden",
+      description: "A garden growing across rooftops with ropes, moss, and paper stars.",
+      continuityNotes: "Fresh green, late sun, and climbing vines should stay legible in every view.",
+    }),
+    createAssetProject({
+      bookId,
+      kind: "setting",
+      name: "Bedroom",
+      description: "A cozy room with a window, cushions, and a low bed.",
+      continuityNotes: "Rain against glass, amber lamp light, blankets, and sleepiness define the space.",
+    }),
+  ]
+
   const version: Version = {
     id: "version-1",
     bookId,
@@ -446,6 +533,15 @@ function seedWorkspace() {
     timestamp: now,
     payload: version,
   })
+  for (const assetProject of assetProjects) {
+    appendRecord({
+      entityType: "assetProject",
+      entityId: assetProject.id,
+      revision: 1,
+      timestamp: now,
+      payload: assetProject,
+    })
+  }
 }
 
 export function ensureSeededWorkspace() {
@@ -463,6 +559,8 @@ export function readWorkspace(): Workspace {
     books: collect(records, "book", bookSchema),
     drafts: collect(records, "draft", draftSchema),
     versions: collect(records, "version", versionSchema),
+    assetProjects: collect(records, "assetProject", assetProjectSchema),
+    assetProjectVersions: collect(records, "assetProjectVersion", assetProjectVersionSchema),
     chapters: collect(records, "chapter", chapterSchema),
     pages: collect(records, "page", pageSchema),
     characters: collect(records, "character", characterSchema),
@@ -495,6 +593,65 @@ export function upsertBook(book: Book) {
   return appendTypedRecord("book", book.id, book, readRecords()) as Book
 }
 
+export function createBook(input?: {
+  title?: string
+  subtitle?: string
+  summary?: string
+  readingLevel?: Book["readingLevel"]
+  phonicsFocus?: string[]
+  vocabularyFocus?: string[]
+  targetPageCount?: number
+}) {
+  ensureSeededWorkspace()
+  const now = getNow()
+  const title = input?.title?.trim() || "Untitled Book"
+  const subtitle = input?.subtitle?.trim() || "New decodable story"
+  const summary = input?.summary?.trim() || "Draft the structure, pages, and reusable assets here."
+  const draftId = `draft-${crypto.randomUUID()}`
+  const book: Book = {
+    id: `book-${crypto.randomUUID()}`,
+    slug: makeSlug(title),
+    title,
+    subtitle,
+    summary,
+    readingLevel: input?.readingLevel ?? "level-1",
+    phonicsFocus: input?.phonicsFocus ?? [],
+    vocabularyFocus: input?.vocabularyFocus ?? [],
+    targetPageCount: input?.targetPageCount ?? 6,
+    activeDraftId: draftId,
+    latestVersionId: undefined,
+    status: "draft",
+    createdAt: now,
+    updatedAt: now,
+  }
+  const draft: Draft = {
+    id: draftId,
+    bookId: book.id,
+    outline: [],
+    pageOrder: [],
+    chapterOrder: [],
+    illustrationNotes: [],
+    exportFormats: defaultExportFormats,
+    notes: "",
+    updatedAt: now,
+  }
+  appendRecord({
+    entityType: "book",
+    entityId: book.id,
+    revision: 1,
+    timestamp: now,
+    payload: book,
+  })
+  appendRecord({
+    entityType: "draft",
+    entityId: draft.id,
+    revision: 1,
+    timestamp: now,
+    payload: draft,
+  })
+  return book
+}
+
 export function upsertDraft(draft: Draft) {
   ensureSeededWorkspace()
   return appendTypedRecord("draft", draft.id, draft, readRecords()) as Draft
@@ -518,6 +675,21 @@ export function upsertCharacter(character: Character) {
 export function upsertSetting(setting: Setting) {
   ensureSeededWorkspace()
   return appendTypedRecord("setting", setting.id, setting, readRecords()) as Setting
+}
+
+export function upsertAssetProject(assetProject: AssetProject) {
+  ensureSeededWorkspace()
+  return appendTypedRecord("assetProject", assetProject.id, assetProject, readRecords()) as AssetProject
+}
+
+export function upsertAssetProjectVersion(assetProjectVersion: AssetProjectVersion) {
+  ensureSeededWorkspace()
+  return appendTypedRecord(
+    "assetProjectVersion",
+    assetProjectVersion.id,
+    assetProjectVersion,
+    readRecords(),
+  ) as AssetProjectVersion
 }
 
 export function upsertIllustration(illustration: Illustration) {
@@ -561,6 +733,13 @@ export function getBookSnapshot(bookId: string): BookSnapshot | undefined {
     characters: workspace.characters.filter((character) => character.bookId === bookId),
     settings: workspace.settings.filter((setting) => setting.bookId === bookId),
   }
+}
+
+export function getAssetProjectSnapshot(assetProjectId: string) {
+  const workspace = readWorkspace()
+  const project = workspace.assetProjects.find((entry) => entry.id === assetProjectId)
+  if (!project) return undefined
+  return { project }
 }
 
 export function updateBookDraft(
@@ -614,6 +793,7 @@ export function createVersionFromDraft(bookId: string, label: string) {
   upsertBook({
     ...snapshot.book,
     latestVersionId: version.id,
+    status: "published",
     updatedAt: now,
   })
   appendRecord({
@@ -622,6 +802,31 @@ export function createVersionFromDraft(bookId: string, label: string) {
     revision: 1,
     timestamp: now,
     payload: version,
+  })
+  return version
+}
+
+export function createAssetProjectVersion(assetProjectId: string, label: string) {
+  const snapshot = getAssetProjectSnapshot(assetProjectId)
+  if (!snapshot) throw new Error(`Asset project ${assetProjectId} not found`)
+  const now = getNow()
+  const version: AssetProjectVersion = {
+    id: `asset-project-version-${crypto.randomUUID()}`,
+    assetProjectId,
+    bookId: snapshot.project.bookId,
+    kind: snapshot.project.kind,
+    label,
+    locked: false,
+    snapshot: createAssetProjectVersionSnapshot(snapshot.project),
+    createdAt: now,
+    updatedAt: now,
+  }
+  upsertAssetProjectVersion(version)
+  upsertAssetProject({
+    ...snapshot.project,
+    latestVersionId: version.id,
+    status: "published",
+    updatedAt: now,
   })
   return version
 }
@@ -641,10 +846,26 @@ export function restoreVersion(versionId: string) {
     ...version.snapshot.book,
     activeDraftId: restoredDraft.id,
     latestVersionId: version.id,
+    status: "draft",
     updatedAt: getNow(),
   })
 
   return restoredDraft
+}
+
+export function restoreAssetProjectVersion(versionId: string) {
+  const workspace = readWorkspace()
+  const version = workspace.assetProjectVersions.find((entry) => entry.id === versionId)
+  if (!version) throw new Error(`Asset project version ${versionId} not found`)
+
+  const restoredProject: AssetProject = {
+    ...version.snapshot.project,
+    latestVersionId: version.id,
+    status: "draft",
+    updatedAt: getNow(),
+  }
+  upsertAssetProject(restoredProject)
+  return restoredProject
 }
 
 export function lockVersion(versionId: string, locked: boolean) {
@@ -667,6 +888,20 @@ export function lockVersion(versionId: string, locked: boolean) {
   return updatedVersion
 }
 
+export function lockAssetProjectVersion(versionId: string, locked: boolean) {
+  const workspace = readWorkspace()
+  const version = workspace.assetProjectVersions.find((entry) => entry.id === versionId)
+  if (!version) throw new Error(`Asset project version ${versionId} not found`)
+
+  const updatedVersion: AssetProjectVersion = {
+    ...version,
+    locked,
+    updatedAt: getNow(),
+  }
+  upsertAssetProjectVersion(updatedVersion)
+  return updatedVersion
+}
+
 export function recordGenerationJob(job: GenerationJob) {
   return upsertGenerationJob(job)
 }
@@ -679,6 +914,11 @@ export function saveBookSnapshot(snapshot: BookSnapshot) {
   snapshot.characters.forEach((character) => upsertCharacter(character))
   snapshot.settings.forEach((setting) => upsertSetting(setting))
   return snapshot
+}
+
+export function saveAssetProjectSnapshot(project: AssetProject) {
+  upsertAssetProject(project)
+  return project
 }
 
 export function updateBookTitle(bookId: string, title: string, subtitle: string, summary: string) {
@@ -737,6 +977,59 @@ export function updatePageRecord(bookId: string, pageId: string, patch: Partial<
   })
 }
 
+export function updateCharacterRecord(bookId: string, characterId: string, patch: Partial<Character>) {
+  const snapshot = getBookSnapshot(bookId)
+  if (!snapshot) throw new Error(`Book ${bookId} not found`)
+  const character = snapshot.characters.find((entry) => entry.id === characterId)
+  if (!character) throw new Error(`Character ${characterId} not found`)
+  return upsertCharacter({
+    ...character,
+    ...patch,
+    updatedAt: getNow(),
+  })
+}
+
+export function updateSettingRecord(bookId: string, settingId: string, patch: Partial<Setting>) {
+  const snapshot = getBookSnapshot(bookId)
+  if (!snapshot) throw new Error(`Book ${bookId} not found`)
+  const setting = snapshot.settings.find((entry) => entry.id === settingId)
+  if (!setting) throw new Error(`Setting ${settingId} not found`)
+  return upsertSetting({
+    ...setting,
+    ...patch,
+    updatedAt: getNow(),
+  })
+}
+
+export function updateAssetProjectRecord(
+  assetProjectId: string,
+  patch: Partial<AssetProject>,
+) {
+  const workspace = readWorkspace()
+  const project = workspace.assetProjects.find((entry) => entry.id === assetProjectId)
+  if (!project) throw new Error(`Asset project ${assetProjectId} not found`)
+
+  const next: AssetProject = {
+    ...project,
+    ...patch,
+    updatedAt: getNow(),
+  }
+  const shouldRecomposePrompt =
+    patch.name !== undefined ||
+    patch.description !== undefined ||
+    patch.styleGuide !== undefined ||
+    patch.layoutSpec !== undefined ||
+    patch.continuityNotes !== undefined
+
+  if (typeof patch.prompt === "string") {
+    next.prompt = patch.prompt
+  } else if (shouldRecomposePrompt) {
+    next.prompt = composeAssetPrompt(next)
+  }
+
+  return upsertAssetProject(next)
+}
+
 export function updateChapterRecord(
   bookId: string,
   chapterId: string,
@@ -752,4 +1045,3 @@ export function updateChapterRecord(
     updatedAt: getNow(),
   })
 }
-

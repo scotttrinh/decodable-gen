@@ -1,5 +1,11 @@
 import { z } from "zod"
 
+import {
+  assetProjectKindSchema,
+  assetProjectSchema,
+  assetProjectVersionSchema,
+} from "@/lib/asset-project"
+
 export const bookStatusValues = [
   "draft",
   "review",
@@ -15,19 +21,18 @@ export const generationStepValues = [
   "pages",
   "illustrations",
   "finalize",
+  "asset-sheet",
 ] as const
 
 export const exportFormatValues = ["web", "pdf"] as const
 
 export const readingLevelValues = ["pre-reader", "level-1", "level-2"] as const
 
-export const assetKindValues = ["character", "setting"] as const
-
 export const bookStatusSchema = z.enum(bookStatusValues)
 export const generationStepSchema = z.enum(generationStepValues)
 export const exportFormatSchema = z.enum(exportFormatValues)
 export const readingLevelSchema = z.enum(readingLevelValues)
-export const assetKindSchema = z.enum(assetKindValues)
+export const assetKindSchema = assetProjectKindSchema
 
 const isoTimestampSchema = z.string().datetime()
 
@@ -49,7 +54,7 @@ export const bookSchema = z.object({
   targetPageCount: z.number().int().min(4),
   activeDraftId: z.string(),
   latestVersionId: z.string().optional(),
-  status: bookStatusSchema,
+  status: bookStatusSchema.default("draft"),
   createdAt: isoTimestampSchema,
   updatedAt: isoTimestampSchema,
 })
@@ -107,6 +112,7 @@ export const versionSchema = z.object({
       description: z.string(),
       visualNotes: z.string(),
       continuityNotes: z.string(),
+      referenceImageUrl: z.string().optional(),
       updatedAt: isoTimestampSchema,
     })),
     settings: z.array(z.object({
@@ -116,6 +122,7 @@ export const versionSchema = z.object({
       name: z.string(),
       description: z.string(),
       sensoryNotes: z.string(),
+      referenceImageUrl: z.string().optional(),
       updatedAt: isoTimestampSchema,
     })),
   }),
@@ -157,6 +164,7 @@ export const characterSchema = z.object({
   description: z.string(),
   visualNotes: z.string(),
   continuityNotes: z.string(),
+  referenceImageUrl: z.string().optional(),
   updatedAt: isoTimestampSchema,
 })
 
@@ -167,6 +175,7 @@ export const settingSchema = z.object({
   name: z.string(),
   description: z.string(),
   sensoryNotes: z.string(),
+  referenceImageUrl: z.string().optional(),
   updatedAt: isoTimestampSchema,
 })
 
@@ -197,6 +206,8 @@ export const workspaceSchema = z.object({
   books: z.array(bookSchema),
   drafts: z.array(draftSchema),
   versions: z.array(versionSchema),
+  assetProjects: z.array(assetProjectSchema),
+  assetProjectVersions: z.array(assetProjectVersionSchema),
   chapters: z.array(chapterSchema),
   pages: z.array(pageSchema),
   characters: z.array(characterSchema),
@@ -219,6 +230,8 @@ export type BookStatus = z.infer<typeof bookStatusSchema>
 export type GenerationStep = z.infer<typeof generationStepSchema>
 export type ReadingLevel = z.infer<typeof readingLevelSchema>
 export type AssetKind = z.infer<typeof assetKindSchema>
+export type AssetProjectRecord = z.infer<typeof assetProjectSchema>
+export type AssetProjectVersionRecord = z.infer<typeof assetProjectVersionSchema>
 
 export type BookSnapshot = {
   book: Book
@@ -236,4 +249,3 @@ export type BookWorkspace = Workspace & {
 }
 
 export const defaultExportFormats: Draft["exportFormats"] = ["web", "pdf"]
-

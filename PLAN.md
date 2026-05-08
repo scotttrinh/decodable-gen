@@ -1,64 +1,66 @@
 # ExecPlan
 
-1. Scaffold the app from scratch with deterministic commands, not hand-built starter files.
-   - `pnpm init`
-   - `pnpm dlx create-next-app@latest . --ts --eslint --tailwind --app --src-dir --import-alias "@/*" --use-pnpm --yes`
-   - `pnpm dlx shadcn@latest init --defaults --yes`
-   - `pnpm add ai @ai-sdk/vercel @react-pdf/renderer pdf-lib zod nanoid date-fns`
-   - Add the shadcn components we actually need after the shell is in place: `button`, `input`, `textarea`, `dialog`, `dropdown-menu`, `tabs`, `table`, `toast`, `separator`, `badge`, `select`, `sheet`.
+1. Extend the data model to support shared, versioned asset projects.
+   - Add a first-class asset project model that covers both `character` and `setting`.
+   - Keep the current book/version flow intact, but reuse the same versioning pattern for asset projects.
+   - Store the minimum editable inputs for now:
+     - `description` as the only required user text input
+     - `styleGuide` as the editable illustration style injection block
+     - `layoutSpec` as the structured reference-sheet layout definition
+     - `prompt` as the composed prompt used for generation
+     - `generatedOutput` as the structured sheet result
+   - Make each version snapshot self-contained so restore can recover the exact prompt, style guide, layout, and output context.
 
-2. Build a server-side JSONL content store.
-   - Store data on the server filesystem, not in browser storage.
-   - Use append-only JSONL for canonical records, plus small index files for fast lookup.
-   - Model drafts separately from immutable versions.
-   - Keep reusable asset types separate: books, book versions, chapters/pages, characters, settings, page illustrations, generation jobs.
-   - Add explicit references so a page can point at a character asset and a setting asset for continuity.
+2. Define the prompt schema and composition pipeline.
+   - Build a deterministic prompt composer that merges the user description, the style guide, the layout spec, and any canonical continuity constraints.
+   - Treat the composed prompt as editable in the UI.
+   - Let structured inputs remain the source of truth, while prompt edits update the actual generation text.
+   - Add a reusable style-guide library so the user can inject a detailed illustration style without rewriting it manually each time.
+   - Keep the prompt format explicit enough that future renderers or downstream generators can reuse it without guessing.
 
-3. Create the CMS workflow.
-   - Main workspace: book list, book editor, generation controls, asset library, version history.
-   - Editing surfaces: outline, page text, phonics constraints, vocabulary review, illustration prompts, export settings.
-   - Version actions: create draft from version, compare versions, restore version, lock release candidates.
-   - Drafts should be the active mutable state; versions should be snapshots the user can revert to.
+3. Define a reference-sheet layout format for generated assets.
+   - Character sheets should support multiple poses/views on one canvas, such as:
+     - full-body front view
+     - side view
+     - action pose
+     - expression strip or facial closeups
+   - Setting sheets should support multiple views/details on one canvas, such as:
+     - wide establishing view
+     - interior or exterior detail crop
+     - material or texture closeup
+     - annotated spatial notes
+   - Serialize the layout format into the prompt so the model gets clear instructions on canvas composition, pose count, framing, and labels.
+   - Keep the layout model structured so it can later drive real compositing or validation logic.
 
-4. Implement the decodable-book generation pipeline with AI SDK + AI Gateway.
-   - Use the AI SDK as the only model abstraction layer.
-   - Route all model calls through Vercel AI Gateway.
-   - Separate generation steps:
-     - book spec and reading-level constraints
-     - outline and page plan
-     - character sheets
-     - setting sheets
-     - page text
-     - page illustration prompts
-     - final illustration generation
-   - Keep character and setting generation reusable across books.
-   - Store the prompt, model, parameters, and output for every generation step so the user can inspect or rerun them.
+4. Build a shared creation and editing flow for characters and settings.
+   - Use the same editor structure for both asset kinds.
+   - Start from a single text input for the asset description.
+   - Add editable panels for the style guide, layout spec, and composed prompt.
+   - Make prompt changes propagate from the structured fields, and structured field changes propagate back into the prompt.
+   - Keep the interaction model simple and closer to a natural-language version of building a character or house in The Sims.
 
-5. Add PDF and web export.
-   - Web export should render the book as normal Next.js pages for reading and review.
-   - PDF export should produce print-ready output sized for saddle-stitch binding.
-   - Build 2-up imposition so pages land in booklet order for stapling through the middle.
-   - Include trim/bleed-safe layout rules and a predictable page size pipeline.
-   - Generate the PDF from the same canonical book model so web and print stay in sync.
+5. Wire generation through the shared asset pipeline.
+   - Replace the current flat asset generation with a structured reference-sheet generation step.
+   - Send the composed prompt to the model as the generation input.
+   - Have the model return structured sheet metadata instead of only prose.
+   - Persist both the generation prompt and the structured result.
+   - Reuse one code path for characters and settings, with kind-specific layout templates and style injection.
 
-6. Make the UI feel like a practical CMS, not a marketing site.
-   - Use shadcn with a more colorful, square visual treatment.
-   - Favor dense, readable editor layouts, not oversized cards.
-   - Use split panes, tabs, tables, drawers, and dialogs for workflow speed.
-   - Keep the writing view central and the asset/version views one click away.
+6. Reuse the existing versioning system for asset projects.
+   - Add create, lock, and restore behaviors for asset project versions.
+   - Version the working asset project, not just the generated image result.
+   - Include the prompt schema and layout schema in each version snapshot so the generation context remains recoverable.
+   - Keep the same mental model as the existing book draft/version flow so the UI stays consistent.
 
-7. Verify the important paths before calling it done.
-   - Unit tests for JSONL persistence, draft/version behavior, and booklet page ordering.
-   - Integration tests for create/edit/generate/export flows.
-   - Render checks for PDF output and a sample book with character and setting reuse.
-   - Smoke test the local app with a dev server after scaffolded implementation.
+7. Update the UI to expose the new workflow cleanly.
+   - Add entry points for character creation and setting creation.
+   - Show the version history and current working draft for each asset.
+   - Surface the style guide as a reusable editable block.
+   - Surface the reference-sheet layout as a structured editable block.
+   - Keep the existing book editor and the new asset editors aligned so the workspace feels like one system instead of two separate tools.
 
-I found an empty workspace, so this plan starts from a clean Next.js scaffold.
-
-Current stable references used:
-- Next.js latest stable: https://www.npmjs.com/package/next
-- AI SDK latest stable: https://www.npmjs.com/package/ai
-- AI Gateway docs: https://vercel.com/docs/ai-gateway/
-- shadcn CLI docs: https://ui.shadcn.com/docs/cli
-
-At the time of planning, the stable package line-up was Next.js `15.5.3`, `ai` `5.0.34`, `@ai-sdk/vercel` `1.0.15`, and `shadcn` `3.2.1`.
+8. Verify the critical paths.
+   - Add tests for prompt composition, layout serialization, and asset version restore behavior.
+   - Add tests that prove character and setting flows share the same implementation path where intended.
+   - Add coverage for generation job persistence so prompt, model, parameters, and output remain inspectable.
+   - Smoke test the app after the changes so the shared workflow still loads and edits correctly.

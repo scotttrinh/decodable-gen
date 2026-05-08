@@ -1,4 +1,4 @@
-import { generateObject, generateText } from "ai"
+import { generateImage, generateObject, generateText } from "ai"
 import { z } from "zod"
 
 import {
@@ -11,8 +11,24 @@ import {
   type GenerationJob,
   type GenerationStep,
 } from "@/lib/book-types"
-import { getGenerationModel, getGenerationModelId, type GenerationModelTarget } from "@/lib/ai-config"
-import { recordGenerationJob, saveBookSnapshot } from "@/lib/store"
+import {
+  composeAssetPrompt,
+  getAssetProjectImageOutput,
+  type AssetProject,
+} from "@/lib/asset-project"
+import {
+  getAssetImageModel,
+  getAssetImageModelId,
+  getGenerationModel,
+  getGenerationModelId,
+  type AssetImageModelTarget,
+  type GenerationModelTarget,
+} from "@/lib/ai-config"
+import {
+  readGeneratedAssetFile,
+  saveGeneratedAssetFile,
+} from "@/lib/generated-assets"
+import { recordGenerationJob, saveAssetProjectSnapshot, saveBookSnapshot } from "@/lib/store"
 
 function now() {
   return new Date().toISOString()
@@ -91,6 +107,8 @@ function fallbackStep(snapshot: BookSnapshot, step: GenerationStep) {
       }
     case "finalize":
       return snapshot
+    case "asset-sheet":
+      return snapshot
   }
 }
 
@@ -140,10 +158,70 @@ async function generateStructured<T>({
   }
 }
 
+function makeAssetJob(
+  project: AssetProject,
+  prompt: string,
+  parameters: Record<string, unknown>,
+) {
+  const timestamp = now()
+  return {
+    id: `job-${crypto.randomUUID()}`,
+    bookId: project.bookId,
+    step: "asset-sheet" as const,
+    model: getGenerationModelId("asset-sheet"),
+    prompt,
+    parameters,
+    output: {},
+    status: "running" as const,
+    createdAt: timestamp,
+    updatedAt: timestamp,
+  }
+}
+
+function buildAssetPrompt(project: AssetProject, adjustments?: string) {
+  const basePrompt = project.prompt.trim() || composeAssetPrompt(project)
+  const trimmedAdjustments = adjustments?.trim()
+
+  if (trimmedAdjustments) {
+    return `${basePrompt}\n\nAdjustment notes:\n${trimmedAdjustments}`
+  }
+
+  return basePrompt
+}
+
+function buildFallbackAssetImage(project: AssetProject, prompt: string, sourceLabel: string) {
+  const title = `${project.name} ${project.kind} sheet`
+  const safePrompt = prompt.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;")
+  const safeSource = sourceLabel.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;")
+  const viewBoxWidth = project.kind === "character" ? 1200 : 1600
+  const viewBoxHeight = project.kind === "character" ? 1500 : 900
+  const innerWidth = viewBoxWidth - 96
+  const innerHeight = viewBoxHeight - 96
+  const markup = `
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${viewBoxWidth} ${viewBoxHeight}">
+      <defs>
+        <linearGradient id="bg" x1="0" x2="1" y1="0" y2="1">
+          <stop offset="0%" stop-color="#f7f2ea" />
+          <stop offset="100%" stop-color="#e8eef3" />
+        </linearGradient>
+      </defs>
+      <rect width="100%" height="100%" fill="url(#bg)" />
+      <rect x="48" y="48" width="${innerWidth}" height="${innerHeight}" rx="32" fill="rgba(255,255,255,0.74)" stroke="#c4c9cf" stroke-width="3" />
+      <text x="80" y="128" fill="#1f2937" font-size="42" font-family="Arial, Helvetica, sans-serif" font-weight="700">${title}</text>
+      <text x="80" y="180" fill="#4b5563" font-size="24" font-family="Arial, Helvetica, sans-serif">${safeSource}</text>
+      <text x="80" y="260" fill="#111827" font-size="26" font-family="Arial, Helvetica, sans-serif">${safePrompt}</text>
+    </svg>
+  `
+  return new TextEncoder().encode(markup)
+}
+
 export async function runGenerationStep(
   snapshot: BookSnapshot,
   step: GenerationStep,
 ) {
+  if (step === "asset-sheet") {
+    throw new Error("Asset sheet generation uses the asset project pipeline")
+  }
   const prompt = `Generate the ${step} artifact for "${snapshot.book.title}". Keep the reusable character and setting assets aligned across the entire book.`
   const job = makeJob(snapshot.book.id, step, prompt, {
     bookId: snapshot.book.id,
@@ -324,9 +402,21 @@ export async function runGenerationStep(
     updatedAt: now(),
   }
   recordGenerationJob(completedJob)
-  saveBookSnapshot(resultSnapshot)
+  saveBookSnapshot({
+    ...resultSnapshot,
+    book: {
+      ...resultSnapshot.book,
+      status: "draft",
+    },
+  })
   return {
-    snapshot: resultSnapshot,
+    snapshot: {
+      ...resultSnapshot,
+      book: {
+        ...resultSnapshot.book,
+        status: "draft",
+      },
+    },
     job: completedJob,
   }
 }
@@ -346,5 +436,103 @@ export async function generateBookExportSummary(snapshot: BookSnapshot) {
       `Characters: ${snapshot.characters.length}`,
       `Settings: ${snapshot.settings.length}`,
     ].join("\n")
+  }
+}
+
+export async function runAssetProjectGeneration(
+  project: AssetProject,
+  options: {
+    adjustments?: string
+    mode?: "generate" | "adjust"
+  } = {},
+) {
+  const target: AssetImageModelTarget =
+    project.kind === "character" ? "asset-character" : "asset-setting"
+  const prompt = buildAssetPrompt(project, options.adjustments)
+  const job = makeAssetJob(project, prompt, {
+    assetProjectId: project.id,
+    kind: project.kind,
+    layoutPanelCount: project.layoutSpec.panels.length,
+    mode: options.mode ?? "generate",
+    adjustments: options.adjustments?.trim() ?? "",
+  })
+  recordGenerationJob(job)
+
+  const existingImage = getAssetProjectImageOutput(project)
+  const previousImage =
+    options.mode === "adjust" && existingImage?.imagePath
+      ? readGeneratedAssetFile(existingImage.imagePath)
+      : undefined
+
+  let generatedImageBytes: Uint8Array | undefined
+  let generatedMediaType = "image/png"
+  let generationSource = "ai-gateway"
+
+  try {
+    const result = await generateImage({
+      model: getAssetImageModel(target),
+      prompt:
+        options.mode === "adjust" && previousImage
+          ? {
+              images: [previousImage.bytes],
+              text: prompt,
+            }
+          : prompt,
+      aspectRatio: project.layoutSpec.canvas.aspectRatio as `${number}:${number}`,
+    })
+    generatedImageBytes = result.image.uint8Array
+    generatedMediaType = result.image.mediaType
+  } catch {
+    generationSource = "local"
+    generatedImageBytes = buildFallbackAssetImage(
+      project,
+      prompt,
+      options.mode === "adjust" ? "Fallback adjusted preview" : "Fallback generated preview",
+    )
+    generatedMediaType = "image/svg+xml"
+  }
+
+  const savedImage = saveGeneratedAssetFile({
+    bookId: project.bookId,
+    kind: project.kind,
+    projectId: project.id,
+    mediaType: generatedMediaType,
+    bytes: generatedImageBytes,
+  })
+
+  const completedJob = {
+    ...job,
+    output: {
+      imageUrl: savedImage.url,
+      imagePath: savedImage.relativePath,
+      mediaType: savedImage.mediaType,
+      model: getAssetImageModelId(target),
+      source: generationSource,
+    },
+    status: "complete" as const,
+    updatedAt: now(),
+  }
+  recordGenerationJob(completedJob)
+
+  const updatedProject = {
+    ...project,
+    prompt,
+    generatedOutput: {
+      kind: project.kind,
+      prompt,
+      imageUrl: savedImage.url,
+      imagePath: savedImage.relativePath,
+      mediaType: savedImage.mediaType,
+      tweaks: options.adjustments?.trim() ?? "",
+      model: getAssetImageModelId(target),
+    },
+    status: "draft" as const,
+    updatedAt: now(),
+  }
+  saveAssetProjectSnapshot(updatedProject)
+
+  return {
+    project: updatedProject,
+    job: completedJob,
   }
 }

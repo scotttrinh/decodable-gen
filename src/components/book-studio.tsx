@@ -44,11 +44,13 @@ type BookStudioProps = {
   selectedBookId: string
 }
 
+type BookGenerationStep = Exclude<GenerationStep, "asset-sheet">
+
 function activeVersions(versions: Version[], bookId: string) {
   return versions.filter((version) => version.bookId === bookId)
 }
 
-const generationButtons: Array<{ step: GenerationStep; label: string }> = [
+const generationButtons: Array<{ step: BookGenerationStep; label: string }> = [
   { step: "spec", label: "Book Spec" },
   { step: "outline", label: "Outline" },
   { step: "characters", label: "Characters" },
@@ -152,7 +154,7 @@ export function BookStudio({ workspace, selectedBookId }: BookStudioProps) {
     })
   }
 
-  const generate = (step: "spec" | "outline" | "characters" | "settings" | "pages" | "illustrations" | "finalize") => {
+  const generate = (step: BookGenerationStep) => {
     startTransition(async () => {
       await generateStepAction({ bookId: selectedBook.id, step })
       toast.success(`Generated ${step}`)
@@ -184,7 +186,7 @@ export function BookStudio({ workspace, selectedBookId }: BookStudioProps) {
             {workspace.books.map((book) => (
               <Link
                 key={book.id}
-                href={`/?book=${book.id}`}
+                href={`/books/${book.id}`}
                 className={`block rounded-2xl border px-3 py-2 text-left transition-colors hover:bg-muted/60 ${
                   book.id === selectedBook.id ? "border-primary bg-primary/5" : "border-border"
                 }`}
@@ -236,7 +238,7 @@ export function BookStudio({ workspace, selectedBookId }: BookStudioProps) {
                 Save Draft
               </Button>
               <Link
-                href={`/books/${selectedBook.id}`}
+                href={`/books/${selectedBook.id}/reader`}
                 className="inline-flex h-8 items-center gap-2 rounded-xl border border-transparent bg-primary px-3 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
               >
                 <BookTextIcon className="size-4" aria-hidden="true" />
@@ -257,7 +259,7 @@ export function BookStudio({ workspace, selectedBookId }: BookStudioProps) {
                       <p className="text-sm font-medium">Web Export</p>
                       <p className="text-sm text-muted-foreground">Render the book with the normal reading route.</p>
                       <Link
-                        href={`/books/${selectedBook.id}`}
+                        href={`/books/${selectedBook.id}/reader`}
                         className="mt-3 inline-flex h-8 items-center rounded-xl border border-border bg-background px-3 text-sm font-medium transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
                       >
                         Open Web View
@@ -513,6 +515,21 @@ export function BookStudio({ workspace, selectedBookId }: BookStudioProps) {
                       </div>
                       <p className="mt-2 text-sm text-muted-foreground">{character.description}</p>
                       <p className="mt-2 text-xs text-muted-foreground">{character.visualNotes}</p>
+                      {character.referenceImageUrl ? (
+                        <a
+                          href={character.referenceImageUrl}
+                          className="mt-3 block overflow-hidden rounded-xl border bg-muted/20"
+                          target="_blank"
+                          rel="noreferrer"
+                        >
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={character.referenceImageUrl}
+                            alt={`${character.name} reference`}
+                            className="h-28 w-full object-cover"
+                          />
+                        </a>
+                      ) : null}
                     </div>
                   ))}
                 </div>
@@ -528,6 +545,21 @@ export function BookStudio({ workspace, selectedBookId }: BookStudioProps) {
                       <p className="font-medium">{setting.name}</p>
                       <p className="text-sm text-muted-foreground">{setting.description}</p>
                       <p className="mt-2 text-xs text-muted-foreground">{setting.sensoryNotes}</p>
+                      {setting.referenceImageUrl ? (
+                        <a
+                          href={setting.referenceImageUrl}
+                          className="mt-3 block overflow-hidden rounded-xl border bg-muted/20"
+                          target="_blank"
+                          rel="noreferrer"
+                        >
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={setting.referenceImageUrl}
+                            alt={`${setting.name} reference`}
+                            className="h-28 w-full object-cover"
+                          />
+                        </a>
+                      ) : null}
                     </div>
                   ))}
                 </div>
@@ -544,10 +576,10 @@ export function BookStudio({ workspace, selectedBookId }: BookStudioProps) {
                 </div>
                 <div className="flex items-center gap-2">
                   <Input value={versionLabel} onChange={(event) => setVersionLabel(event.target.value)} className="w-56" />
-                  <Button onClick={createVersion} disabled={isPending} className="rounded-xl">
-                    <PlusIcon className="size-4" aria-hidden="true" />
-                    Create Version
-                  </Button>
+                    <Button onClick={createVersion} disabled={isPending} className="rounded-xl">
+                      <PlusIcon className="size-4" aria-hidden="true" />
+                      Publish Draft
+                    </Button>
                 </div>
               </div>
               <div className="mt-4 overflow-hidden rounded-2xl border">
@@ -599,10 +631,10 @@ export function BookStudio({ workspace, selectedBookId }: BookStudioProps) {
                 </div>
                 <p className="text-sm text-muted-foreground">Open the same canonical book as a reader view at a stable URL.</p>
                 <Link
-                  href={`/books/${selectedBook.id}`}
-                  className="mt-3 inline-flex h-8 items-center gap-2 rounded-xl border border-transparent bg-primary px-3 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
-                >
-                  Open Reader
+                href={`/books/${selectedBook.id}/reader`}
+                className="mt-3 inline-flex h-8 items-center gap-2 rounded-xl border border-transparent bg-primary px-3 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+              >
+                Open Reader
                   <ArrowRightIcon className="size-4" aria-hidden="true" />
                 </Link>
               </div>

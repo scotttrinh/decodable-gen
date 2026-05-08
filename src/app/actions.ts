@@ -3,8 +3,29 @@
 import { revalidatePath } from "next/cache"
 import { z } from "zod"
 
-import { generationStepSchema, readingLevelSchema } from "@/lib/book-types"
 import {
+  generationStepSchema,
+  readingLevelSchema,
+} from "@/lib/book-types"
+import {
+  assetLayoutSpecSchema,
+  assetProjectKindSchema,
+  getAssetProjectImageOutput,
+  assetProjectOutputSchema,
+  createAssetProject,
+} from "@/lib/asset-project"
+import {
+  getWorkspaceView,
+  createAssetProjectVersion,
+  createBook,
+  getAssetProjectSnapshot,
+  lockAssetProjectVersion,
+  restoreAssetProjectVersion,
+  updateCharacterRecord,
+  updateAssetProjectRecord,
+  updateBook,
+  updateSettingRecord,
+  upsertAssetProject,
   createVersionFromDraft,
   getBookSnapshot,
   lockVersion,
@@ -14,7 +35,7 @@ import {
   updatePageRecord,
   updateReadingMetadata,
 } from "@/lib/store"
-import { runGenerationStep } from "@/lib/generation"
+import { runAssetProjectGeneration, runGenerationStep } from "@/lib/generation"
 
 const bookFormSchema = z.object({
   bookId: z.string(),
@@ -30,6 +51,10 @@ const bookFormSchema = z.object({
   illustrationNotes: z.string(),
 })
 
+const bookCreateSchema = z.object({
+  title: z.string().optional(),
+})
+
 const pageFormSchema = z.object({
   bookId: z.string(),
   pageId: z.string(),
@@ -38,6 +63,39 @@ const pageFormSchema = z.object({
   illustrationPrompt: z.string().min(1),
   phonics: z.string(),
   vocabulary: z.string(),
+})
+
+const assetProjectFormSchema = z.object({
+  projectId: z.string(),
+  name: z.string().min(1),
+  description: z.string(),
+  styleGuide: z.string().min(1),
+  layoutSpec: assetLayoutSpecSchema,
+  continuityNotes: z.string(),
+  prompt: z.string().min(1),
+  generatedOutput: assetProjectOutputSchema,
+})
+
+const assetProjectCreateSchema = z.object({
+  bookId: z.string(),
+  kind: assetProjectKindSchema,
+  description: z.string().optional(),
+})
+
+const assetProjectVersionSchema = z.object({
+  projectId: z.string(),
+  label: z.string().min(1),
+})
+
+const assetProjectGenerationSchema = z.object({
+  projectId: z.string(),
+  name: z.string().min(1),
+  description: z.string(),
+  styleGuide: z.string().min(1),
+  continuityNotes: z.string(),
+  prompt: z.string().min(1),
+  mode: z.enum(["generate", "adjust"]).default("generate"),
+  adjustments: z.string().optional(),
 })
 
 function splitList(value: string) {
@@ -64,8 +122,15 @@ export async function saveBookDraftAction(formData: unknown) {
     splitList(parsed.illustrationNotes),
     ["web", "pdf"],
   )
+  updateBook(parsed.bookId, (book) => ({
+    ...book,
+    status: "draft",
+    updatedAt: new Date().toISOString(),
+  }))
   revalidatePath("/")
+  revalidatePath("/books")
   revalidatePath(`/books/${parsed.bookId}`)
+  revalidatePath(`/books/${parsed.bookId}/reader`)
   return { ok: true }
 }
 
@@ -78,29 +143,168 @@ export async function savePageAction(formData: unknown) {
     phonics: splitList(parsed.phonics),
     vocabulary: splitList(parsed.vocabulary),
   })
+  updateBook(parsed.bookId, (book) => ({
+    ...book,
+    status: "draft",
+    updatedAt: new Date().toISOString(),
+  }))
   revalidatePath("/")
+  revalidatePath("/books")
   revalidatePath(`/books/${parsed.bookId}`)
+  revalidatePath(`/books/${parsed.bookId}/reader`)
   return { ok: true }
+}
+
+export async function createBookAction(input: unknown) {
+  const parsed = bookCreateSchema.parse(input ?? {})
+  const book = createBook({
+    title: parsed.title,
+  })
+  revalidatePath("/")
+  revalidatePath("/books")
+  return book
+}
+
+export async function createAssetProjectAction(input: unknown) {
+  const parsed = assetProjectCreateSchema.parse(input)
+  const project = createAssetProject({
+    bookId: parsed.bookId,
+    kind: parsed.kind,
+    description: parsed.description ?? "",
+  })
+  upsertAssetProject(project)
+  revalidatePath("/")
+  revalidatePath("/assets")
+  return project
+}
+
+export async function saveAssetProjectAction(formData: unknown) {
+  const parsed = assetProjectFormSchema.parse(formData)
+  updateAssetProjectRecord(parsed.projectId, {
+    name: parsed.name,
+    description: parsed.description,
+    styleGuide: parsed.styleGuide,
+    layoutSpec: parsed.layoutSpec,
+    continuityNotes: parsed.continuityNotes,
+    prompt: parsed.prompt,
+    generatedOutput: parsed.generatedOutput,
+    status: "draft",
+  })
+  revalidatePath("/")
+  revalidatePath("/assets")
+  return { ok: true }
+}
+
+export async function createAssetProjectVersionAction(input: unknown) {
+  const parsed = assetProjectVersionSchema.parse(input)
+  const version = createAssetProjectVersion(parsed.projectId, parsed.label)
+  revalidatePath("/")
+  revalidatePath("/assets")
+  return version
+}
+
+export async function restoreAssetProjectVersionAction(input: { versionId: string }) {
+  const restored = restoreAssetProjectVersion(input.versionId)
+  revalidatePath("/")
+  revalidatePath("/assets")
+  return restored
+}
+
+export async function lockAssetProjectVersionAction(input: { versionId: string; locked: boolean }) {
+  const version = lockAssetProjectVersion(input.versionId, input.locked)
+  revalidatePath("/")
+  revalidatePath("/assets")
+  return version
+}
+
+export async function generateAssetProjectAction(input: unknown) {
+  const parsed = assetProjectGenerationSchema.parse(input)
+  const snapshot = getAssetProjectSnapshot(parsed.projectId)
+  if (!snapshot) throw new Error("Asset project not found")
+
+  const currentProject = updateAssetProjectRecord(parsed.projectId, {
+    name: parsed.name,
+    description: parsed.description,
+    styleGuide: parsed.styleGuide,
+    continuityNotes: parsed.continuityNotes,
+    prompt: parsed.prompt,
+    generatedOutput: {
+      ...getAssetProjectImageOutput(snapshot.project),
+      kind: snapshot.project.kind,
+      prompt: parsed.prompt,
+      tweaks: parsed.adjustments?.trim() ?? "",
+    },
+  })
+
+  const result = await runAssetProjectGeneration(currentProject, {
+    mode: parsed.mode,
+    adjustments: parsed.adjustments,
+  })
+  revalidatePath("/")
+  revalidatePath("/assets")
+  return result
+}
+
+export async function linkAssetProjectImageAction(input: { projectId: string }) {
+  const snapshot = getAssetProjectSnapshot(input.projectId)
+  if (!snapshot) throw new Error("Asset project not found")
+
+  const output = snapshot.project.generatedOutput
+  if (!("imageUrl" in output) || !output.imageUrl) {
+    throw new Error("Generate an image before linking it to the character or setting")
+  }
+
+  const workspace = getWorkspaceView(snapshot.project.bookId)
+  const name = snapshot.project.name.trim().toLowerCase()
+
+  if (snapshot.project.kind === "character") {
+    const character = workspace.characters.find(
+      (entry) => entry.bookId === snapshot.project.bookId && entry.name.trim().toLowerCase() === name,
+    )
+    if (!character) throw new Error("Matching character not found")
+    updateCharacterRecord(snapshot.project.bookId, character.id, {
+      referenceImageUrl: output.imageUrl,
+    })
+  } else {
+    const setting = workspace.settings.find(
+      (entry) => entry.bookId === snapshot.project.bookId && entry.name.trim().toLowerCase() === name,
+    )
+    if (!setting) throw new Error("Matching setting not found")
+    updateSettingRecord(snapshot.project.bookId, setting.id, {
+      referenceImageUrl: output.imageUrl,
+    })
+  }
+
+  revalidatePath("/")
+  revalidatePath("/assets")
+  revalidatePath(`/books/${snapshot.project.bookId}`)
+  return { ok: true, imageUrl: output.imageUrl }
 }
 
 export async function createVersionAction(input: { bookId: string; label: string }) {
   const version = createVersionFromDraft(input.bookId, input.label)
   revalidatePath("/")
+  revalidatePath("/books")
   revalidatePath(`/books/${input.bookId}`)
+  revalidatePath(`/books/${input.bookId}/reader`)
   return version
 }
 
 export async function restoreVersionAction(input: { versionId: string }) {
   const restored = restoreVersion(input.versionId)
   revalidatePath("/")
+  revalidatePath("/books")
   revalidatePath(`/books/${restored.bookId}`)
+  revalidatePath(`/books/${restored.bookId}/reader`)
   return restored
 }
 
 export async function lockVersionAction(input: { versionId: string; locked: boolean }) {
   const version = lockVersion(input.versionId, input.locked)
   revalidatePath("/")
+  revalidatePath("/books")
   revalidatePath(`/books/${version.bookId}`)
+  revalidatePath(`/books/${version.bookId}/reader`)
   return version
 }
 
@@ -109,7 +313,8 @@ export async function generateStepAction(input: { bookId: string; step: z.infer<
   if (!snapshot) throw new Error("Book not found")
   const result = await runGenerationStep(snapshot, input.step)
   revalidatePath("/")
+  revalidatePath("/books")
   revalidatePath(`/books/${input.bookId}`)
+  revalidatePath(`/books/${input.bookId}/reader`)
   return result
 }
-
