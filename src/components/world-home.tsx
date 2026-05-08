@@ -73,39 +73,42 @@ export function WorldHome({ workspace, worldId }: WorldHomeProps) {
   const characters = workspace.characters.filter((character) => character.worldId === world?.id)
   const settings = workspace.settings.filter((setting) => setting.worldId === world?.id)
   const pages = workspace.pages.filter((page) => page.worldId === world?.id)
-  const sheets = workspace.assetProjects.filter((project) => project.worldId === world?.id)
+  const imageGenerations = workspace.imageGenerations.filter((generation) => generation.worldId === world?.id)
+  const referenceSheets = [...imageGenerations]
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+    .slice(0, 6)
 
   const recentItems = [
     ...books.map((entry) => ({
       id: entry.id,
       label: entry.title,
       kind: "Book",
-      updatedAt: entry.updatedAt,
+      sortTimestamp: entry.updatedAt,
       href: `/books/${entry.id}`,
     })),
     ...characters.map((entry) => ({
       id: entry.id,
       label: entry.name,
       kind: "Character",
-      updatedAt: entry.updatedAt,
+      sortTimestamp: entry.updatedAt,
       href: `/worlds/${world?.id}/assets`,
     })),
     ...settings.map((entry) => ({
       id: entry.id,
       label: entry.name,
       kind: "Setting",
-      updatedAt: entry.updatedAt,
+      sortTimestamp: entry.updatedAt,
       href: `/worlds/${world?.id}/assets`,
     })),
-    ...sheets.map((entry) => ({
+    ...imageGenerations.map((entry) => ({
       id: entry.id,
-      label: entry.name,
-      kind: `${entry.kind} sheet`,
-      updatedAt: entry.updatedAt,
+      label: `${entry.subjectKind} image`,
+      kind: `${entry.subjectKind} generation`,
+      sortTimestamp: entry.createdAt,
       href: `/worlds/${world?.id}/assets`,
     })),
   ]
-    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+    .sort((a, b) => b.sortTimestamp.localeCompare(a.sortTimestamp))
     .slice(0, 6)
 
   if (!world) {
@@ -198,6 +201,8 @@ export function WorldHome({ workspace, worldId }: WorldHomeProps) {
                 {characters.length} characters
                 {" · "}
                 {settings.length} settings
+                {" · "}
+                {imageGenerations.length} image generations
               </p>
             {books.length === 0 ? (
               <p className="text-xs text-muted-foreground">Create a book first to add reusable characters and settings.</p>
@@ -305,23 +310,23 @@ export function WorldHome({ workspace, worldId }: WorldHomeProps) {
                 <h2 className="font-semibold">Reference Sheets</h2>
               </div>
               <Badge variant="outline" className="rounded-md">
-                {sheets.length}
+                {referenceSheets.length}
               </Badge>
             </div>
             <div className="space-y-3">
-              {sheets.length ? (
-                sheets.map((sheet) => (
+              {referenceSheets.length ? (
+                referenceSheets.map((sheet) => (
                   <Link
                     key={sheet.id}
                     href={`/worlds/${world.id}/assets`}
                     className="flex items-start justify-between gap-3 rounded-2xl border p-3 transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
                   >
                     <div className="min-w-0">
-                      <p className="font-medium">{sheet.name}</p>
-                      <p className="text-sm text-muted-foreground">{sheet.kind}</p>
+                      <p className="font-medium">{sheet.subjectKind} image</p>
+                      <p className="text-sm text-muted-foreground">{sheet.model}</p>
                     </div>
                     <Badge variant="secondary" className="rounded-md capitalize">
-                      {sheet.status}
+                      {sheet.source}
                     </Badge>
                   </Link>
                 ))
@@ -411,7 +416,7 @@ export function WorldHome({ workspace, worldId }: WorldHomeProps) {
                       <p className="font-medium">{item.label}</p>
                       <p className="text-sm text-muted-foreground">{item.kind}</p>
                     </div>
-                    <p className="text-xs text-muted-foreground">{formatDate(item.updatedAt)}</p>
+                    <p className="text-xs text-muted-foreground">{formatDate(item.sortTimestamp)}</p>
                   </Link>
                 ))
               ) : (

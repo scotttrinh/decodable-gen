@@ -1,7 +1,6 @@
 import type { World } from "@/modules/world/types"
-import type { Book, Chapter, Draft, Page, Version } from "@/modules/book/types"
-import type { Character, Setting } from "@/modules/canon/types"
-import type { AssetProject, AssetProjectVersion } from "@/modules/asset/types"
+import type { Book, Draft, Page, Version } from "@/modules/book/types"
+import type { Character, ImageGeneration, Setting } from "@/modules/canon/types"
 import type { GenerationJob, Illustration } from "@/modules/generation/types"
 
 export type WorkspaceSnapshot = {
@@ -9,12 +8,10 @@ export type WorkspaceSnapshot = {
   books: Book[]
   drafts: Draft[]
   versions: Version[]
-  assetProjects: AssetProject[]
-  assetProjectVersions: AssetProjectVersion[]
-  chapters: Chapter[]
   pages: Page[]
   characters: Character[]
   settings: Setting[]
+  imageGenerations: ImageGeneration[]
   illustrations: Illustration[]
   generationJobs: GenerationJob[]
 }

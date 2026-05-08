@@ -1,7 +1,7 @@
 import { z } from "zod"
 
 import { worldSchema, type World } from "@/modules/world/types"
-import { characterSchema, settingSchema, type Character, type Setting } from "@/modules/canon/types"
+import { characterSchema, imageGenerationSchema, settingSchema, type Character, type ImageGeneration, type Setting } from "@/modules/canon/types"
 
 export const bookStatusValues = ["draft", "review", "release-candidate", "published"] as const
 export const exportFormatValues = ["web", "pdf"] as const
@@ -36,20 +36,9 @@ export const draftSchema = z.object({
   bookId: z.string(),
   outline: z.array(z.string()),
   pageOrder: z.array(z.string()),
-  chapterOrder: z.array(z.string()),
   illustrationNotes: z.array(z.string()),
   exportFormats: z.array(exportFormatSchema),
   notes: z.string(),
-  updatedAt: isoTimestampSchema,
-})
-
-export const chapterSchema = z.object({
-  id: z.string(),
-  bookId: z.string(),
-  title: z.string(),
-  summary: z.string(),
-  order: z.number().int(),
-  pageIds: z.array(z.string()),
   updatedAt: isoTimestampSchema,
 })
 
@@ -57,7 +46,6 @@ export const pageSchema = z.object({
   id: z.string(),
   bookId: z.string(),
   worldId: z.string(),
-  chapterId: z.string(),
   order: z.number().int(),
   title: z.string(),
   text: z.string(),
@@ -79,10 +67,10 @@ export const versionSchema = z.object({
     world: worldSchema,
     book: bookSchema,
     draft: draftSchema,
-    chapters: z.array(chapterSchema),
     pages: z.array(pageSchema),
     characters: z.array(characterSchema),
     settings: z.array(settingSchema),
+    imageGenerations: z.array(imageGenerationSchema),
   }),
   createdAt: isoTimestampSchema,
   updatedAt: isoTimestampSchema,
@@ -90,7 +78,6 @@ export const versionSchema = z.object({
 
 export type Book = z.infer<typeof bookSchema>
 export type Draft = z.infer<typeof draftSchema>
-export type Chapter = z.infer<typeof chapterSchema>
 export type Page = z.infer<typeof pageSchema>
 export type Version = z.infer<typeof versionSchema>
 export type BookStatus = z.infer<typeof bookStatusSchema>
@@ -100,10 +87,10 @@ export type BookSnapshot = {
   world: World
   book: Book
   draft: Draft
-  chapters: Chapter[]
   pages: Page[]
   characters: Character[]
   settings: Setting[]
+  imageGenerations: ImageGeneration[]
 }
 
 export const defaultExportFormats: Draft["exportFormats"] = ["web", "pdf"]

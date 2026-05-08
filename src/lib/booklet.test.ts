@@ -8,7 +8,6 @@ function page(order: number): Page {
     id: `page-${order}`,
     bookId: "book-1",
     worldId: "world-1",
-    chapterId: "chapter-1",
     order,
     title: `Page ${order}`,
     text: `Text ${order}`,

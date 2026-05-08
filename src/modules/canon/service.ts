@@ -1,34 +1,143 @@
-import type { Character, Setting } from "@/modules/canon/types"
+import { generateImage } from "ai"
+
+import {
+  getAssetImageModel,
+  getAssetImageModelId,
+  type AssetImageModelTarget,
+} from "@/lib/ai-config"
+import { readGeneratedAssetFile, saveGeneratedAssetFile } from "@/modules/generation/assets-fs"
+import type { Character, ImageGeneration, Setting } from "@/modules/canon/types"
 import type { Workspace } from "@/modules/workspace/facade"
+
+function now() {
+  return new Date().toISOString()
+}
+
+function buildCharacterPrompt(character: Character) {
+  return [
+    `Create a polished character reference image for "${character.name}".`,
+    "",
+    "Description:",
+    character.description.trim() || "None provided.",
+    "",
+    "Visual notes:",
+    character.visualNotes.trim() || "None provided.",
+    "",
+    "Continuity notes:",
+    character.continuityNotes.trim() || "None provided.",
+    "",
+    "Style guide:",
+    (character.styleGuide ?? "").trim() || "Soft gouache, clear silhouettes, and cozy print-friendly composition.",
+    "",
+    "Render as a single reusable reference image with clear character reads and no extraneous scene clutter.",
+  ].join("\n")
+}
+
+function buildSettingPrompt(setting: Setting) {
+  return [
+    `Create a polished setting reference image for "${setting.name}".`,
+    "",
+    "Description:",
+    setting.description.trim() || "None provided.",
+    "",
+    "Sensory notes:",
+    setting.sensoryNotes.trim() || "None provided.",
+    "",
+    "Continuity notes:",
+    setting.continuityNotes.trim() || "None provided.",
+    "",
+    "Style guide:",
+    (setting.styleGuide ?? "").trim() || "Soft gouache, clear silhouettes, and cozy print-friendly composition.",
+    "",
+    "Render as a single reusable reference image with clear spatial cues and readable environmental structure.",
+  ].join("\n")
+}
+
+function buildFallbackImage(kind: "character" | "setting", name: string, prompt: string, sourceLabel: string) {
+  const title = `${name} ${kind} reference`
+  const safePrompt = prompt.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;")
+  const safeSource = sourceLabel.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;")
+  const viewBoxWidth = kind === "character" ? 1200 : 1600
+  const viewBoxHeight = kind === "character" ? 1500 : 900
+  const innerWidth = viewBoxWidth - 96
+  const innerHeight = viewBoxHeight - 96
+  const markup = `
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${viewBoxWidth} ${viewBoxHeight}">
+      <defs>
+        <linearGradient id="bg" x1="0" x2="1" y1="0" y2="1">
+          <stop offset="0%" stop-color="#f7f2ea" />
+          <stop offset="100%" stop-color="#e8eef3" />
+        </linearGradient>
+      </defs>
+      <rect width="100%" height="100%" fill="url(#bg)" />
+      <rect x="48" y="48" width="${innerWidth}" height="${innerHeight}" rx="32" fill="rgba(255,255,255,0.74)" stroke="#c4c9cf" stroke-width="3" />
+      <text x="80" y="128" fill="#1f2937" font-size="42" font-family="Arial, Helvetica, sans-serif" font-weight="700">${title}</text>
+      <text x="80" y="180" fill="#4b5563" font-size="24" font-family="Arial, Helvetica, sans-serif">${safeSource}</text>
+      <text x="80" y="260" fill="#111827" font-size="26" font-family="Arial, Helvetica, sans-serif">${safePrompt}</text>
+    </svg>
+  `
+  return new TextEncoder().encode(markup)
+}
+
+function createImageGeneration(
+  workspace: Workspace,
+  input: {
+    worldId: string
+    subjectKind: "character" | "setting"
+    subjectId: string
+    prompt: string
+    adjustments?: string
+    parentGenerationId?: string
+    imageUrl?: string
+    imagePath?: string
+    mediaType?: string
+    model: string
+    source: ImageGeneration["source"]
+  },
+) {
+  const generation: ImageGeneration = {
+    id: `image-generation-${crypto.randomUUID()}`,
+    worldId: input.worldId,
+    subjectKind: input.subjectKind,
+    subjectId: input.subjectId,
+    prompt: input.prompt,
+    adjustments: input.adjustments?.trim() || undefined,
+    parentGenerationId: input.parentGenerationId,
+    imageUrl: input.imageUrl,
+    imagePath: input.imagePath,
+    mediaType: input.mediaType,
+    model: input.model,
+    source: input.source,
+    createdAt: now(),
+  }
+  return workspace.imageGenerations.upsert(generation)
+}
 
 export function createCharacter(
   workspace: Workspace,
   input: {
     worldId: string
-    bookId?: string
     name?: string
-    role?: string
     description?: string
     visualNotes?: string
     continuityNotes?: string
-    referenceImageUrl?: string
-    scope?: Character["scope"]
+    styleGuide?: string
   },
 ): Character {
   workspace.ensureSeeded()
-  const now = new Date().toISOString()
+  const timestamp = now()
   const character: Character = {
     id: `character-${crypto.randomUUID()}`,
-    bookId: input.bookId ?? "",
     worldId: input.worldId,
-    scope: input.scope ?? "global",
     name: input.name?.trim() || "Untitled Character",
-    role: input.role?.trim() || "",
     description: input.description?.trim() || "",
     visualNotes: input.visualNotes?.trim() || "",
     continuityNotes: input.continuityNotes?.trim() || "",
-    referenceImageUrl: input.referenceImageUrl?.trim() || undefined,
-    updatedAt: now,
+    styleGuide: input.styleGuide?.trim() || undefined,
+    referenceImageUrl: undefined,
+    latestImageGenerationId: undefined,
+    createdAt: timestamp,
+    updatedAt: timestamp,
   }
   return workspace.characters.upsert(character)
 }
@@ -37,60 +146,238 @@ export function createSetting(
   workspace: Workspace,
   input: {
     worldId: string
-    bookId?: string
     name?: string
     description?: string
     sensoryNotes?: string
-    referenceImageUrl?: string
-    scope?: Setting["scope"]
+    continuityNotes?: string
+    styleGuide?: string
   },
 ): Setting {
   workspace.ensureSeeded()
-  const now = new Date().toISOString()
+  const timestamp = now()
   const setting: Setting = {
     id: `setting-${crypto.randomUUID()}`,
-    bookId: input.bookId ?? "",
     worldId: input.worldId,
-    scope: input.scope ?? "global",
     name: input.name?.trim() || "Untitled Setting",
     description: input.description?.trim() || "",
     sensoryNotes: input.sensoryNotes?.trim() || "",
-    referenceImageUrl: input.referenceImageUrl?.trim() || undefined,
-    updatedAt: now,
+    continuityNotes: input.continuityNotes?.trim() || "",
+    styleGuide: input.styleGuide?.trim() || undefined,
+    referenceImageUrl: undefined,
+    latestImageGenerationId: undefined,
+    createdAt: timestamp,
+    updatedAt: timestamp,
   }
   return workspace.settings.upsert(setting)
 }
 
 export function updateCharacter(
   workspace: Workspace,
-  bookId: string,
   characterId: string,
   patch: Partial<Character>,
 ) {
-  const snapshot = workspace.bookSnapshot(bookId)
-  if (!snapshot) throw new Error(`Book ${bookId} not found`)
-  const character = snapshot.characters.find((entry) => entry.id === characterId)
+  const character = workspace.characters.find(characterId)
   if (!character) throw new Error(`Character ${characterId} not found`)
   return workspace.characters.upsert({
     ...character,
     ...patch,
-    updatedAt: new Date().toISOString(),
+    updatedAt: now(),
   })
 }
 
 export function updateSetting(
   workspace: Workspace,
-  bookId: string,
   settingId: string,
   patch: Partial<Setting>,
 ) {
-  const snapshot = workspace.bookSnapshot(bookId)
-  if (!snapshot) throw new Error(`Book ${bookId} not found`)
-  const setting = snapshot.settings.find((entry) => entry.id === settingId)
+  const setting = workspace.settings.find(settingId)
   if (!setting) throw new Error(`Setting ${settingId} not found`)
   return workspace.settings.upsert({
     ...setting,
     ...patch,
-    updatedAt: new Date().toISOString(),
+    updatedAt: now(),
+  })
+}
+
+function resolveSubject(workspace: Workspace, subjectKind: "character" | "setting", subjectId: string) {
+  if (subjectKind === "character") {
+    const character = workspace.characters.find(subjectId)
+    if (!character) throw new Error(`Character ${subjectId} not found`)
+    return character
+  }
+  const setting = workspace.settings.find(subjectId)
+  if (!setting) throw new Error(`Setting ${subjectId} not found`)
+  return setting
+}
+
+export async function generateCharacterImage(
+  workspace: Workspace,
+  characterId: string,
+  options: { adjustments?: string; mode?: "generate" | "adjust" } = {},
+) {
+  const character = resolveSubject(workspace, "character", characterId) as Character
+  const prompt = buildCharacterPrompt(character)
+  const target: AssetImageModelTarget = "asset-character"
+  const previousGeneration =
+    options.mode === "adjust" && character.latestImageGenerationId
+      ? workspace.imageGenerations.find(character.latestImageGenerationId)
+      : undefined
+
+  let generatedImageBytes: Uint8Array | undefined
+  let mediaType = "image/png"
+  let source: ImageGeneration["source"] = "ai-gateway"
+  try {
+    const result = await generateImage({
+      model: getAssetImageModel(target),
+      prompt:
+        options.mode === "adjust" && previousGeneration?.imagePath
+          ? {
+              images: [readGeneratedAssetFile(previousGeneration.imagePath)?.bytes ?? new Uint8Array()],
+              text: `${prompt}\n\nAdjustment notes:\n${options.adjustments?.trim() || ""}`,
+            }
+          : `${prompt}\n\nAdjustment notes:\n${options.adjustments?.trim() || ""}`.trim(),
+      aspectRatio: "4:5",
+    })
+    generatedImageBytes = result.image.uint8Array
+    mediaType = result.image.mediaType
+  } catch {
+    source = "local-fallback"
+    generatedImageBytes = buildFallbackImage("character", character.name, prompt, "Fallback character preview")
+    mediaType = "image/svg+xml"
+  }
+
+  if (!generatedImageBytes) {
+    generatedImageBytes = buildFallbackImage("character", character.name, prompt, "Fallback character preview")
+    mediaType = "image/svg+xml"
+  }
+
+  const savedImage =
+    generatedImageBytes && saveGeneratedAssetFile({
+      worldId: character.worldId,
+      kind: "character",
+      projectId: character.id,
+      mediaType,
+      bytes: generatedImageBytes,
+    })
+
+  const generation = createImageGeneration(workspace, {
+    worldId: character.worldId,
+    subjectKind: "character",
+    subjectId: character.id,
+    prompt,
+    adjustments: options.adjustments,
+    parentGenerationId: previousGeneration?.id,
+    imageUrl: savedImage?.url,
+    imagePath: savedImage?.relativePath,
+    mediaType: savedImage?.mediaType,
+    model: getAssetImageModelId(target),
+    source,
+  })
+
+  return workspace.characters.upsert({
+    ...character,
+    referenceImageUrl: savedImage?.url ?? character.referenceImageUrl,
+    latestImageGenerationId: generation.id,
+    updatedAt: now(),
+  })
+}
+
+export async function generateSettingImage(
+  workspace: Workspace,
+  settingId: string,
+  options: { adjustments?: string; mode?: "generate" | "adjust" } = {},
+) {
+  const setting = resolveSubject(workspace, "setting", settingId) as Setting
+  const prompt = buildSettingPrompt(setting)
+  const target: AssetImageModelTarget = "asset-setting"
+  const previousGeneration =
+    options.mode === "adjust" && setting.latestImageGenerationId
+      ? workspace.imageGenerations.find(setting.latestImageGenerationId)
+      : undefined
+
+  let generatedImageBytes: Uint8Array | undefined
+  let mediaType = "image/png"
+  let source: ImageGeneration["source"] = "ai-gateway"
+  try {
+    const result = await generateImage({
+      model: getAssetImageModel(target),
+      prompt:
+        options.mode === "adjust" && previousGeneration?.imagePath
+          ? {
+              images: [readGeneratedAssetFile(previousGeneration.imagePath)?.bytes ?? new Uint8Array()],
+              text: `${prompt}\n\nAdjustment notes:\n${options.adjustments?.trim() || ""}`,
+            }
+          : `${prompt}\n\nAdjustment notes:\n${options.adjustments?.trim() || ""}`.trim(),
+      aspectRatio: "16:9",
+    })
+    generatedImageBytes = result.image.uint8Array
+    mediaType = result.image.mediaType
+  } catch {
+    source = "local-fallback"
+    generatedImageBytes = buildFallbackImage("setting", setting.name, prompt, "Fallback setting preview")
+    mediaType = "image/svg+xml"
+  }
+
+  if (!generatedImageBytes) {
+    generatedImageBytes = buildFallbackImage("setting", setting.name, prompt, "Fallback setting preview")
+    mediaType = "image/svg+xml"
+  }
+
+  const savedImage =
+    generatedImageBytes && saveGeneratedAssetFile({
+      worldId: setting.worldId,
+      kind: "setting",
+      projectId: setting.id,
+      mediaType,
+      bytes: generatedImageBytes,
+    })
+
+  const generation = createImageGeneration(workspace, {
+    worldId: setting.worldId,
+    subjectKind: "setting",
+    subjectId: setting.id,
+    prompt,
+    adjustments: options.adjustments,
+    parentGenerationId: previousGeneration?.id,
+    imageUrl: savedImage?.url,
+    imagePath: savedImage?.relativePath,
+    mediaType: savedImage?.mediaType,
+    model: getAssetImageModelId(target),
+    source,
+  })
+
+  return workspace.settings.upsert({
+    ...setting,
+    referenceImageUrl: savedImage?.url ?? setting.referenceImageUrl,
+    latestImageGenerationId: generation.id,
+    updatedAt: now(),
+  })
+}
+
+export function setCharacterReferenceImage(workspace: Workspace, characterId: string, generationId: string) {
+  const character = resolveSubject(workspace, "character", characterId) as Character
+  const generation = workspace.imageGenerations.find(generationId)
+  if (!generation || generation.subjectKind !== "character" || generation.subjectId !== characterId) {
+    throw new Error(`Image generation ${generationId} not found for character ${characterId}`)
+  }
+  return workspace.characters.upsert({
+    ...character,
+    referenceImageUrl: generation.imageUrl ?? character.referenceImageUrl,
+    latestImageGenerationId: generation.id,
+    updatedAt: now(),
+  })
+}
+
+export function setSettingReferenceImage(workspace: Workspace, settingId: string, generationId: string) {
+  const setting = resolveSubject(workspace, "setting", settingId) as Setting
+  const generation = workspace.imageGenerations.find(generationId)
+  if (!generation || generation.subjectKind !== "setting" || generation.subjectId !== settingId) {
+    throw new Error(`Image generation ${generationId} not found for setting ${settingId}`)
+  }
+  return workspace.settings.upsert({
+    ...setting,
+    referenceImageUrl: generation.imageUrl ?? setting.referenceImageUrl,
+    latestImageGenerationId: generation.id,
+    updatedAt: now(),
   })
 }

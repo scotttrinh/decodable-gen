@@ -4,7 +4,6 @@ export type BookletPage = {
   id: string
   title: string
   text: string
-  chapterId: string
   order: number
   isBlank: boolean
 }
@@ -19,7 +18,6 @@ function createBlankPage(order: number): BookletPage {
     id: `blank-${order}`,
     title: "Blank",
     text: "",
-    chapterId: "blank",
     order,
     isBlank: true,
   }
@@ -31,7 +29,6 @@ export function getBookletPageOrder(pages: Page[]) {
     id: page.id,
     title: page.title,
     text: page.text,
-    chapterId: page.chapterId,
     order: page.order,
     isBlank: false,
   }))
@@ -58,4 +55,3 @@ export function getBookletPageOrder(pages: Page[]) {
 export function getReadingOrderPages(pages: Page[]) {
   return [...pages].sort((a, b) => a.order - b.order)
 }
-

@@ -10,7 +10,6 @@ export const generationStepValues = [
   "pages",
   "illustrations",
   "finalize",
-  "asset-sheet",
 ] as const
 
 export const generationStepSchema = z.enum(generationStepValues)

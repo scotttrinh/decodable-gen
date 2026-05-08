@@ -2,20 +2,9 @@ import { describe, expect, it } from "vitest"
 
 import { createInMemoryAdapter } from "@/data/adapters/memory/adapter"
 import { createWorkspace } from "@/modules/workspace/facade"
-import {
-  createBook,
-  createVersionFromDraft,
-  restoreVersion,
-} from "@/modules/book/service"
+import { createBook, createVersionFromDraft, restoreVersion } from "@/modules/book/service"
 import { createWorld } from "@/modules/world/service"
-import { createCharacter } from "@/modules/canon/service"
-import {
-  createAssetProjectVersion,
-  restoreAssetProjectVersion,
-  saveAssetProject,
-  updateAssetProject,
-} from "@/modules/asset/service"
-import { buildAssetProjectDraft } from "@/modules/asset/prompt"
+import { createCharacter, createSetting } from "@/modules/canon/service"
 
 function freshWorkspace() {
   return createWorkspace(createInMemoryAdapter())
@@ -31,8 +20,9 @@ describe("workspace", () => {
     expect(data.books).toHaveLength(1)
     expect(data.drafts).toHaveLength(1)
     expect(data.versions).toHaveLength(1)
-    expect(data.assetProjects).toHaveLength(6)
-    expect(data.assetProjectVersions).toHaveLength(0)
+    expect(data.characters).toHaveLength(3)
+    expect(data.settings).toHaveLength(3)
+    expect(data.imageGenerations).toHaveLength(0)
     expect(data.books[0].worldId).toBe(data.worlds[0].id)
 
     const book = data.books[0]
@@ -51,30 +41,35 @@ describe("workspace", () => {
     expect(afterRestore.versions.some((entry) => entry.id === version.id)).toBe(true)
   })
 
-  it("versions and restores asset projects as self-contained snapshots", () => {
+  it("creates and scopes canon assets by world", () => {
     const ws = freshWorkspace()
     ws.ensureSeeded()
-    const data = ws.snapshot()
-    const project = data.assetProjects.find((entry) => entry.kind === "character")
-    expect(project).toBeTruthy()
-    if (!project) return
-
-    const version = createAssetProjectVersion(ws, project.id, "Character polish")
-    updateAssetProject(ws, project.id, {
-      description: "Changed description",
-      prompt: "manually edited prompt",
+    const world = createWorld(ws, {
+      name: "Moon Harbor",
+      description: "A fresh world for a new story.",
+      tagline: "Quiet harbor tales.",
     })
 
-    const restored = restoreAssetProjectVersion(ws, version.id)
-    const afterRestore = ws.snapshot()
+    const character = createCharacter(ws, {
+      worldId: world.id,
+      name: "Iris",
+      description: "A lighthouse keeper.",
+      visualNotes: "Wears a brass lantern.",
+      continuityNotes: "Always stands by the sea wall.",
+    })
+    const setting = createSetting(ws, {
+      worldId: world.id,
+      name: "Harbor Dock",
+      description: "A windy dock at dawn.",
+      sensoryNotes: "Salt air and creaking ropes.",
+      continuityNotes: "Keep the ropes and mooring posts visible.",
+    })
 
-    expect(afterRestore.assetProjectVersions.some((entry) => entry.id === version.id)).toBe(true)
-    expect(restored.description).toBe(project.description)
-    expect(restored.prompt).toBe(project.prompt)
-    expect(restored.latestVersionId).toBe(version.id)
-    expect(afterRestore.assetProjects.find((entry) => entry.id === project.id)?.status).toBe(
-      "draft",
-    )
+    const data = ws.snapshot()
+    expect(data.characters.some((entry) => entry.id === character.id)).toBe(true)
+    expect(data.settings.some((entry) => entry.id === setting.id)).toBe(true)
+    expect(data.characters.find((entry) => entry.id === character.id)?.worldId).toBe(world.id)
+    expect(data.settings.find((entry) => entry.id === setting.id)?.worldId).toBe(world.id)
   })
 
   it("creates blank draft books ready for editing", () => {
@@ -89,39 +84,5 @@ describe("workspace", () => {
     expect(created?.title).toBe("Fresh Draft")
     expect(draft?.bookId).toBe(book.id)
     expect(draft?.pageOrder).toHaveLength(0)
-  })
-
-  it("creates worlds and auto-associates matching asset projects by name", () => {
-    const ws = freshWorkspace()
-    ws.ensureSeeded()
-    const world = createWorld(ws, {
-      name: "Moon Harbor",
-      description: "A fresh world for a new story.",
-      tagline: "Quiet harbor tales.",
-    })
-    const book = createBook(ws, { title: "Moon Harbor", worldId: world.id })
-    const character = createCharacter(ws, {
-      worldId: world.id,
-      bookId: book.id,
-      name: "Iris",
-      description: "A lighthouse keeper.",
-    })
-    const project = buildAssetProjectDraft({
-      bookId: book.id,
-      worldId: world.id,
-      kind: "character",
-      name: "Iris",
-      description: "A lighthouse keeper.",
-    })
-
-    saveAssetProject(ws, project)
-    updateAssetProject(ws, project.id, { description: "Updated description" })
-
-    const data = ws.snapshot()
-    const storedProject = data.assetProjects.find((entry) => entry.id === project.id)
-
-    expect(data.worlds.some((entry) => entry.id === world.id)).toBe(true)
-    expect(storedProject?.assetId).toBe(character.id)
-    expect(storedProject?.worldId).toBe(world.id)
   })
 })

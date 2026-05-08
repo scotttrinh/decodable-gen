@@ -97,7 +97,7 @@ export function WorldLibrary({ workspace }: WorldLibraryProps) {
           const characters = workspace.characters.filter((character) => character.worldId === world.id)
           const settings = workspace.settings.filter((setting) => setting.worldId === world.id)
           const pages = workspace.pages.filter((page) => page.worldId === world.id)
-          const sheets = workspace.assetProjects.filter((project) => project.worldId === world.id)
+          const imageGenerations = workspace.imageGenerations.filter((generation) => generation.worldId === world.id)
 
           return (
             <article key={world.id} className="rounded-3xl border bg-card p-5 shadow-sm">
@@ -108,7 +108,7 @@ export function WorldLibrary({ workspace }: WorldLibraryProps) {
                       {books.length} books
                     </Badge>
                     <Badge variant="outline" className="rounded-md">
-                      {sheets.length} sheets
+                      {imageGenerations.length} images
                     </Badge>
                   </div>
                   <h2 className="text-2xl font-semibold tracking-tight">{world.name}</h2>

@@ -1,7 +1,6 @@
 import type { World } from "@/modules/world/types"
-import type { Book, Chapter, Draft, Page, Version } from "@/modules/book/types"
+import type { Book, Draft, Page, Version } from "@/modules/book/types"
 import type { Character, Setting } from "@/modules/canon/types"
-import { buildAssetProjectDraft } from "@/modules/asset/prompt"
 import type { Workspace } from "@/modules/workspace/facade"
 
 export function seedWorkspace(workspace: Workspace) {
@@ -9,15 +8,12 @@ export function seedWorkspace(workspace: Workspace) {
   const worldId = "world-little-lantern"
   const bookId = "book-little-lantern"
   const draftId = "draft-little-lantern"
-  const chapterOneId = "chapter-bright-cave"
-  const chapterTwoId = "chapter-rain-window"
 
   const pages: Page[] = [
     {
       id: "page-1",
       bookId,
       worldId,
-      chapterId: chapterOneId,
       order: 1,
       title: "A Lantern in the Dark",
       text: "Milo finds a tiny lantern that glows brighter every time he shares a kind word.",
@@ -32,7 +28,6 @@ export function seedWorkspace(workspace: Workspace) {
       id: "page-2",
       bookId,
       worldId,
-      chapterId: chapterOneId,
       order: 2,
       title: "Fox and Feather",
       text: "A fox with a feathered scarf helps Milo carry the lantern through a tunnel of echoing stone.",
@@ -47,7 +42,6 @@ export function seedWorkspace(workspace: Workspace) {
       id: "page-3",
       bookId,
       worldId,
-      chapterId: chapterOneId,
       order: 3,
       title: "The Warmest Word",
       text: "When Milo says thank you, the lantern blooms like sunrise and the tunnel opens to a garden roof.",
@@ -63,7 +57,6 @@ export function seedWorkspace(workspace: Workspace) {
       id: "page-4",
       bookId,
       worldId,
-      chapterId: chapterTwoId,
       order: 4,
       title: "Window Rain",
       text: "Rain taps the glass while Milo shares the lantern with a sleepy cat and the whole room softens.",
@@ -79,7 +72,6 @@ export function seedWorkspace(workspace: Workspace) {
       id: "page-5",
       bookId,
       worldId,
-      chapterId: chapterTwoId,
       order: 5,
       title: "A Pocket Parade",
       text: "Milo learns that brave steps can be small when they are shared with a friend.",
@@ -95,7 +87,6 @@ export function seedWorkspace(workspace: Workspace) {
       id: "page-6",
       bookId,
       worldId,
-      chapterId: chapterTwoId,
       order: 6,
       title: "The Last Glow",
       text: "By bedtime, the lantern rests by the bed and glows just enough to keep bad dreams away.",
@@ -112,38 +103,41 @@ export function seedWorkspace(workspace: Workspace) {
   const characters: Character[] = [
     {
       id: "character-milo",
-      bookId,
       worldId,
-      scope: "global",
       name: "Milo",
-      role: "Curious lead",
       description: "A young child who learns to trust small acts of kindness.",
       visualNotes: "Round face, bright yellow rain boots, red scarf, pocket lantern.",
       continuityNotes: "Always carries the lantern with both hands when excited.",
+      styleGuide: "Soft gouache, clear silhouettes, and cozy print-friendly composition.",
+      referenceImageUrl: undefined,
+      latestImageGenerationId: undefined,
+      createdAt: now,
       updatedAt: now,
     },
     {
       id: "character-fox",
-      bookId,
       worldId,
-      scope: "global",
       name: "Fox",
-      role: "Guiding friend",
       description: "A fox with calm eyes and a feather scarf who helps Milo through dark places.",
       visualNotes: "Rust fur, teal feather scarf, angular silhouette, patient expression.",
       continuityNotes: "Fox stays on Milo's left side during travel scenes.",
+      styleGuide: "Soft gouache, clear silhouettes, and cozy print-friendly composition.",
+      referenceImageUrl: undefined,
+      latestImageGenerationId: undefined,
+      createdAt: now,
       updatedAt: now,
     },
     {
       id: "character-cat",
-      bookId,
       worldId,
-      scope: "global",
       name: "Cat",
-      role: "Quiet companion",
       description: "A sleepy cat who warms up to the lantern light.",
       visualNotes: "Cream fur, closed eyes, curled tail, round cushion pose.",
       continuityNotes: "Cat is drawn smaller than Milo and often resting.",
+      styleGuide: "Soft gouache, clear silhouettes, and cozy print-friendly composition.",
+      referenceImageUrl: undefined,
+      latestImageGenerationId: undefined,
+      createdAt: now,
       updatedAt: now,
     },
   ]
@@ -151,53 +145,41 @@ export function seedWorkspace(workspace: Workspace) {
   const settings: Setting[] = [
     {
       id: "setting-cave",
-      bookId,
       worldId,
-      scope: "global",
       name: "Blue Cave",
       description: "A stone tunnel with sparkling dust and gentle echoes.",
       sensoryNotes: "Cool blues, faint water drip, starry mineral sparkles.",
+      continuityNotes: "Cool blues, faint water drip, and starry mineral sparkles should remain visible.",
+      styleGuide: "Soft gouache, clear silhouettes, and cozy print-friendly composition.",
+      referenceImageUrl: undefined,
+      latestImageGenerationId: undefined,
+      createdAt: now,
       updatedAt: now,
     },
     {
       id: "setting-garden",
-      bookId,
       worldId,
-      scope: "global",
       name: "Roof Garden",
       description: "A garden growing across rooftops with ropes, moss, and paper stars.",
       sensoryNotes: "Fresh green, late sun, soft wind, climbing vines.",
+      continuityNotes: "Fresh green, late sun, and climbing vines should stay legible in every view.",
+      styleGuide: "Soft gouache, clear silhouettes, and cozy print-friendly composition.",
+      referenceImageUrl: undefined,
+      latestImageGenerationId: undefined,
+      createdAt: now,
       updatedAt: now,
     },
     {
       id: "setting-room",
-      bookId,
       worldId,
-      scope: "global",
       name: "Bedroom",
       description: "A cozy room with a window, cushions, and a low bed.",
       sensoryNotes: "Rain against glass, amber lamp light, blankets, sleepiness.",
-      updatedAt: now,
-    },
-  ]
-
-  const chapters: Chapter[] = [
-    {
-      id: chapterOneId,
-      bookId,
-      title: "Light for the Tunnel",
-      summary: "Milo meets the lantern, the fox, and learns a warm word can light the way.",
-      order: 1,
-      pageIds: ["page-1", "page-2", "page-3"],
-      updatedAt: now,
-    },
-    {
-      id: chapterTwoId,
-      bookId,
-      title: "Light for the Room",
-      summary: "The lantern returns home and helps the room feel safe before sleep.",
-      order: 2,
-      pageIds: ["page-4", "page-5", "page-6"],
+      continuityNotes: "Rain against glass, amber lamp light, blankets, and sleepiness define the space.",
+      styleGuide: "Soft gouache, clear silhouettes, and cozy print-friendly composition.",
+      referenceImageUrl: undefined,
+      latestImageGenerationId: undefined,
+      createdAt: now,
       updatedAt: now,
     },
   ]
@@ -211,7 +193,6 @@ export function seedWorkspace(workspace: Workspace) {
       "End with the lantern becoming a bedtime comfort.",
     ],
     pageOrder: pages.map((page) => page.id),
-    chapterOrder: chapters.map((chapter) => chapter.id),
     illustrationNotes: [
       "Keep the lantern warm and readable on every page.",
       "Reuse Milo, Fox, and Cat with consistent color cues.",
@@ -254,66 +235,6 @@ export function seedWorkspace(workspace: Workspace) {
     updatedAt: now,
   }
 
-  const assetProjects = [
-    buildAssetProjectDraft({
-      bookId,
-      worldId,
-      assetId: "character-milo",
-      kind: "character",
-      name: "Milo",
-      description: "A young child who learns to trust small acts of kindness.",
-      continuityNotes: "Always carries the lantern with both hands when excited.",
-    }),
-    buildAssetProjectDraft({
-      bookId,
-      worldId,
-      assetId: "character-fox",
-      kind: "character",
-      name: "Fox",
-      description: "A fox with calm eyes and a feather scarf who helps Milo through dark places.",
-      continuityNotes: "Fox stays on Milo's left side during travel scenes.",
-    }),
-    buildAssetProjectDraft({
-      bookId,
-      worldId,
-      assetId: "character-cat",
-      kind: "character",
-      name: "Cat",
-      description: "A sleepy cat who warms up to the lantern light.",
-      continuityNotes: "Cat is drawn smaller than Milo and often resting.",
-    }),
-    buildAssetProjectDraft({
-      bookId,
-      worldId,
-      assetId: "setting-cave",
-      kind: "setting",
-      name: "Blue Cave",
-      description: "A stone tunnel with sparkling dust and gentle echoes.",
-      continuityNotes:
-        "Cool blues, faint water drip, and starry mineral sparkles should remain visible.",
-    }),
-    buildAssetProjectDraft({
-      bookId,
-      worldId,
-      assetId: "setting-garden",
-      kind: "setting",
-      name: "Roof Garden",
-      description: "A garden growing across rooftops with ropes, moss, and paper stars.",
-      continuityNotes:
-        "Fresh green, late sun, and climbing vines should stay legible in every view.",
-    }),
-    buildAssetProjectDraft({
-      bookId,
-      worldId,
-      assetId: "setting-room",
-      kind: "setting",
-      name: "Bedroom",
-      description: "A cozy room with a window, cushions, and a low bed.",
-      continuityNotes:
-        "Rain against glass, amber lamp light, blankets, and sleepiness define the space.",
-    }),
-  ]
-
   const version: Version = {
     id: "version-1",
     bookId,
@@ -324,10 +245,10 @@ export function seedWorkspace(workspace: Workspace) {
       world,
       book,
       draft,
-      chapters,
       pages,
       characters,
       settings,
+      imageGenerations: [],
     },
     createdAt: now,
     updatedAt: now,
@@ -336,10 +257,8 @@ export function seedWorkspace(workspace: Workspace) {
   workspace.worlds.upsert(world)
   workspace.books.upsert(book)
   workspace.drafts.upsert(draft)
-  for (const chapter of chapters) workspace.chapters.upsert(chapter)
   for (const page of pages) workspace.pages.upsert(page)
   for (const character of characters) workspace.characters.upsert(character)
   for (const setting of settings) workspace.settings.upsert(setting)
   workspace.versions.upsert(version)
-  for (const assetProject of assetProjects) workspace.assetProjects.upsert(assetProject)
 }

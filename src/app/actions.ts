@@ -4,16 +4,8 @@ import { revalidatePath } from "next/cache"
 import { z } from "zod"
 
 import { getWorkspace } from "@/data/workspace-bootstrap"
-import {
-  generationStepSchema,
-} from "@/modules/generation/types"
+import { generationStepSchema } from "@/modules/generation/types"
 import { readingLevelSchema } from "@/modules/book/types"
-import {
-  assetLayoutSpecSchema,
-  assetProjectKindSchema,
-  assetProjectOutputSchema,
-} from "@/modules/asset/types"
-import { getAssetProjectImageOutput } from "@/modules/asset/prompt"
 import {
   createWorld,
   updateWorld,
@@ -34,16 +26,12 @@ import {
   createSetting,
   updateCharacter,
   updateSetting,
+  generateCharacterImage,
+  generateSettingImage,
+  setCharacterReferenceImage,
+  setSettingReferenceImage,
 } from "@/modules/canon/service"
-import {
-  createAssetProjectVersion,
-  lockAssetProjectVersion,
-  restoreAssetProjectVersion,
-  saveAssetProject,
-  updateAssetProject,
-} from "@/modules/asset/service"
-import { buildAssetProjectDraft } from "@/modules/asset/prompt"
-import { runAssetProjectGeneration, runGenerationStep, runWizardPipeline } from "@/modules/generation/service"
+import { runGenerationStep, runWizardPipeline } from "@/modules/generation/service"
 import { resolveOgFocusPhonics } from "@/modules/book/og-focuses"
 
 const bookFormSchema = z.object({
@@ -87,41 +75,6 @@ const pageFormSchema = z.object({
   vocabulary: z.string(),
   characterIds: z.array(z.string()),
   settingIds: z.array(z.string()),
-})
-
-const assetProjectFormSchema = z.object({
-  projectId: z.string(),
-  name: z.string().min(1),
-  description: z.string(),
-  styleGuide: z.string().min(1),
-  layoutSpec: assetLayoutSpecSchema,
-  continuityNotes: z.string(),
-  prompt: z.string().min(1),
-  generatedOutput: assetProjectOutputSchema,
-})
-
-const assetProjectCreateSchema = z.object({
-  bookId: z.string(),
-  worldId: z.string(),
-  assetId: z.string().optional(),
-  kind: assetProjectKindSchema,
-  description: z.string().optional(),
-})
-
-const assetProjectVersionSchema = z.object({
-  projectId: z.string(),
-  label: z.string().min(1),
-})
-
-const assetProjectGenerationSchema = z.object({
-  projectId: z.string(),
-  name: z.string().min(1),
-  description: z.string(),
-  styleGuide: z.string().min(1),
-  continuityNotes: z.string(),
-  prompt: z.string().min(1),
-  mode: z.enum(["generate", "adjust"]).default("generate"),
-  adjustments: z.string().optional(),
 })
 
 function splitList(value: string) {
@@ -298,23 +251,20 @@ export async function saveWorldAction(formData: unknown) {
 
 export async function createCharacterAction(input: {
   worldId: string
-  bookId?: string
   name?: string
   description?: string
+  visualNotes?: string
+  continuityNotes?: string
+  styleGuide?: string
 }) {
   const ws = getWorkspace()
-  const view = ws.view(input.bookId)
-  const bookId =
-    input.bookId ??
-    view.books.find((entry) => entry.worldId === input.worldId)?.id ??
-    view.selectedBookId ??
-    ""
-  if (!bookId) throw new Error("Create a book in this world before adding characters")
   const character = createCharacter(ws, {
     worldId: input.worldId,
-    bookId,
     name: input.name,
     description: input.description,
+    visualNotes: input.visualNotes,
+    continuityNotes: input.continuityNotes,
+    styleGuide: input.styleGuide,
   })
   revalidatePath("/")
   revalidatePath("/worlds")
@@ -325,23 +275,20 @@ export async function createCharacterAction(input: {
 
 export async function createSettingAction(input: {
   worldId: string
-  bookId?: string
   name?: string
   description?: string
+  sensoryNotes?: string
+  continuityNotes?: string
+  styleGuide?: string
 }) {
   const ws = getWorkspace()
-  const view = ws.view(input.bookId)
-  const bookId =
-    input.bookId ??
-    view.books.find((entry) => entry.worldId === input.worldId)?.id ??
-    view.selectedBookId ??
-    ""
-  if (!bookId) throw new Error("Create a book in this world before adding settings")
   const setting = createSetting(ws, {
     worldId: input.worldId,
-    bookId,
     name: input.name,
     description: input.description,
+    sensoryNotes: input.sensoryNotes,
+    continuityNotes: input.continuityNotes,
+    styleGuide: input.styleGuide,
   })
   revalidatePath("/")
   revalidatePath("/worlds")
@@ -350,147 +297,104 @@ export async function createSettingAction(input: {
   return setting
 }
 
-export async function createAssetProjectAction(input: unknown) {
+export async function updateCharacterAction(input: {
+  characterId: string
+  name?: string
+  description?: string
+  visualNotes?: string
+  continuityNotes?: string
+  styleGuide?: string
+}) {
   const ws = getWorkspace()
-  const parsed = assetProjectCreateSchema.parse(input)
-  const project = buildAssetProjectDraft({
-    bookId: parsed.bookId,
-    worldId: parsed.worldId,
-    assetId: parsed.assetId,
-    kind: parsed.kind,
-    description: parsed.description ?? "",
-  })
-  saveAssetProject(ws, project)
-  revalidatePath("/")
-  revalidatePath("/assets")
-  revalidatePath(`/worlds/${parsed.worldId}`)
-  revalidatePath(`/worlds/${parsed.worldId}/assets`)
-  return project
-}
-
-export async function saveAssetProjectAction(formData: unknown) {
-  const ws = getWorkspace()
-  const parsed = assetProjectFormSchema.parse(formData)
-  const updated = updateAssetProject(ws, parsed.projectId, {
-    name: parsed.name,
-    description: parsed.description,
-    styleGuide: parsed.styleGuide,
-    layoutSpec: parsed.layoutSpec,
-    continuityNotes: parsed.continuityNotes,
-    prompt: parsed.prompt,
-    generatedOutput: parsed.generatedOutput,
-    status: "draft",
+  const updated = updateCharacter(ws, input.characterId, {
+    name: input.name,
+    description: input.description,
+    visualNotes: input.visualNotes,
+    continuityNotes: input.continuityNotes,
+    styleGuide: input.styleGuide,
   })
   revalidatePath("/")
-  revalidatePath("/assets")
+  revalidatePath("/worlds")
   revalidatePath(`/worlds/${updated.worldId}`)
   revalidatePath(`/worlds/${updated.worldId}/assets`)
-  return { ok: true }
+  return updated
 }
 
-export async function createAssetProjectVersionAction(input: unknown) {
+export async function updateSettingAction(input: {
+  settingId: string
+  name?: string
+  description?: string
+  sensoryNotes?: string
+  continuityNotes?: string
+  styleGuide?: string
+}) {
   const ws = getWorkspace()
-  const parsed = assetProjectVersionSchema.parse(input)
-  const version = createAssetProjectVersion(ws, parsed.projectId, parsed.label)
-  revalidatePath("/")
-  revalidatePath("/assets")
-  return version
-}
-
-export async function restoreAssetProjectVersionAction(input: { versionId: string }) {
-  const ws = getWorkspace()
-  const restored = restoreAssetProjectVersion(ws, input.versionId)
-  revalidatePath("/")
-  revalidatePath("/assets")
-  return restored
-}
-
-export async function lockAssetProjectVersionAction(input: { versionId: string; locked: boolean }) {
-  const ws = getWorkspace()
-  const version = lockAssetProjectVersion(ws, input.versionId, input.locked)
-  revalidatePath("/")
-  revalidatePath("/assets")
-  return version
-}
-
-export async function generateAssetProjectAction(input: unknown) {
-  const ws = getWorkspace()
-  const parsed = assetProjectGenerationSchema.parse(input)
-  const snapshot = ws.assetProjectSnapshot(parsed.projectId)
-  if (!snapshot) throw new Error("Asset project not found")
-
-  const currentProject = updateAssetProject(ws, parsed.projectId, {
-    name: parsed.name,
-    description: parsed.description,
-    styleGuide: parsed.styleGuide,
-    continuityNotes: parsed.continuityNotes,
-    prompt: parsed.prompt,
-    generatedOutput: {
-      ...getAssetProjectImageOutput(snapshot.project),
-      kind: snapshot.project.kind,
-      prompt: parsed.prompt,
-      tweaks: parsed.adjustments?.trim() ?? "",
-    },
-  })
-
-  const result = await runAssetProjectGeneration(ws, currentProject, {
-    mode: parsed.mode,
-    adjustments: parsed.adjustments,
+  const updated = updateSetting(ws, input.settingId, {
+    name: input.name,
+    description: input.description,
+    sensoryNotes: input.sensoryNotes,
+    continuityNotes: input.continuityNotes,
+    styleGuide: input.styleGuide,
   })
   revalidatePath("/")
-  revalidatePath("/assets")
-  return result
+  revalidatePath("/worlds")
+  revalidatePath(`/worlds/${updated.worldId}`)
+  revalidatePath(`/worlds/${updated.worldId}/assets`)
+  return updated
 }
 
-export async function linkAssetProjectImageAction(input: { projectId: string }) {
+export async function generateCharacterImageAction(input: {
+  characterId: string
+  adjustments?: string
+  mode?: "generate" | "adjust"
+}) {
   const ws = getWorkspace()
-  const snapshot = ws.assetProjectSnapshot(input.projectId)
-  if (!snapshot) throw new Error("Asset project not found")
-
-  const output = snapshot.project.generatedOutput
-  if (!("imageUrl" in output) || !output.imageUrl) {
-    throw new Error("Generate an image before linking it to the character or setting")
-  }
-
-  const view = ws.view(snapshot.project.bookId)
-  const worldId = snapshot.project.worldId
-  const assetName = snapshot.project.name.trim().toLowerCase()
-  const assetId = snapshot.project.assetId
-
-  if (snapshot.project.kind === "character") {
-    const character =
-      view.characters.find((entry) => entry.id === assetId) ??
-      view.characters.find(
-        (entry) => entry.worldId === worldId && entry.name.trim().toLowerCase() === assetName,
-      )
-    if (!character) throw new Error("Matching character not found")
-    if (character.id !== assetId) {
-      updateAssetProject(ws, snapshot.project.id, { assetId: character.id })
-    }
-    updateCharacter(ws, snapshot.project.bookId, character.id, {
-      referenceImageUrl: output.imageUrl,
-    })
-  } else {
-    const setting =
-      view.settings.find((entry) => entry.id === assetId) ??
-      view.settings.find(
-        (entry) => entry.worldId === worldId && entry.name.trim().toLowerCase() === assetName,
-      )
-    if (!setting) throw new Error("Matching setting not found")
-    if (setting.id !== assetId) {
-      updateAssetProject(ws, snapshot.project.id, { assetId: setting.id })
-    }
-    updateSetting(ws, snapshot.project.bookId, setting.id, {
-      referenceImageUrl: output.imageUrl,
-    })
-  }
-
+  const updated = await generateCharacterImage(ws, input.characterId, input)
   revalidatePath("/")
-  revalidatePath("/assets")
-  revalidatePath(`/worlds/${worldId}`)
-  revalidatePath(`/worlds/${worldId}/assets`)
-  revalidatePath(`/books/${snapshot.project.bookId}`)
-  return { ok: true, imageUrl: output.imageUrl }
+  revalidatePath("/worlds")
+  revalidatePath(`/worlds/${updated.worldId}`)
+  revalidatePath(`/worlds/${updated.worldId}/assets`)
+  return updated
+}
+
+export async function generateSettingImageAction(input: {
+  settingId: string
+  adjustments?: string
+  mode?: "generate" | "adjust"
+}) {
+  const ws = getWorkspace()
+  const updated = await generateSettingImage(ws, input.settingId, input)
+  revalidatePath("/")
+  revalidatePath("/worlds")
+  revalidatePath(`/worlds/${updated.worldId}`)
+  revalidatePath(`/worlds/${updated.worldId}/assets`)
+  return updated
+}
+
+export async function setCharacterReferenceImageAction(input: {
+  characterId: string
+  generationId: string
+}) {
+  const ws = getWorkspace()
+  const updated = setCharacterReferenceImage(ws, input.characterId, input.generationId)
+  revalidatePath("/")
+  revalidatePath("/worlds")
+  revalidatePath(`/worlds/${updated.worldId}`)
+  revalidatePath(`/worlds/${updated.worldId}/assets`)
+  return updated
+}
+
+export async function setSettingReferenceImageAction(input: {
+  settingId: string
+  generationId: string
+}) {
+  const ws = getWorkspace()
+  const updated = setSettingReferenceImage(ws, input.settingId, input.generationId)
+  revalidatePath("/")
+  revalidatePath("/worlds")
+  revalidatePath(`/worlds/${updated.worldId}`)
+  revalidatePath(`/worlds/${updated.worldId}/assets`)
+  return updated
 }
 
 export async function createVersionAction(input: { bookId: string; label: string }) {

@@ -16,7 +16,6 @@ const STEP_MODEL_ENV_KEYS: Record<GenerationModelTarget, string> = {
   pages: "AI_MODEL_PAGES",
   illustrations: "AI_MODEL_ILLUSTRATIONS",
   finalize: "AI_MODEL_FINALIZE",
-  "asset-sheet": "AI_MODEL_ASSET_SHEET",
   exportSummary: "AI_MODEL_EXPORT_SUMMARY",
 }
 

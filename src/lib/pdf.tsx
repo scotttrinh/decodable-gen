@@ -53,11 +53,6 @@ const styles = StyleSheet.create({
     fontSize: 9,
     color: "#7c7c7c",
   },
-  chapterBar: {
-    height: 8,
-    backgroundColor: "#e2d6b8",
-    marginBottom: 20,
-  },
   blank: {
     flex: 1,
     backgroundColor: "#fffdf8",
@@ -79,15 +74,12 @@ function StorySheet({
 
   return (
     <View style={sheetStyle}>
-      <View style={styles.chapterBar} />
       <Text style={styles.pageNumber}>
-        Page {page.order} · {page.chapterId}
+        Page {page.order}
       </Text>
       <Text style={styles.title}>{page.title}</Text>
       <Text style={styles.body}>{page.text}</Text>
-      <Text style={styles.footer}>
-        {page.order} · {page.chapterId}
-      </Text>
+      <Text style={styles.footer}>{page.order}</Text>
     </View>
   )
 }

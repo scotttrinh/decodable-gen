@@ -7,6 +7,7 @@ import {
   type PersistenceAdapter,
   type StoreIndex,
 } from "@/data/adapters/types"
+import { normalizeRecords } from "@/data/adapters/jsonl/migrations"
 import { resolveJsonlPaths } from "@/data/adapters/jsonl/paths"
 
 const emptyIndex = (): StoreIndex => ({
@@ -55,7 +56,7 @@ export function createJsonlAdapter(rootDir?: string): PersistenceAdapter {
     writeFileSync(indexPath, `${JSON.stringify(normalizeIndex(index), null, 2)}\n`)
   }
 
-  function readRecords(): JsonlRecord[] {
+  function readRawRecords(): JsonlRecord[] {
     ensureDataDir()
     if (!existsSync(recordsPath)) return []
     const text = readFileSync(recordsPath, "utf8").trim()
@@ -64,6 +65,38 @@ export function createJsonlAdapter(rootDir?: string): PersistenceAdapter {
       .split("\n")
       .filter(Boolean)
       .map((line) => JSON.parse(line) as JsonlRecord)
+  }
+
+  function rebuildIndex(records: JsonlRecord[]): StoreIndex {
+    const index = emptyIndex()
+    index.updatedAt = new Date().toISOString()
+    for (const record of records) {
+      index.latestByEntityKey[`${record.entityType}:${record.entityId}`] = record.revision
+      const ids = index.entityIdsByType[record.entityType]
+      if (!ids.includes(record.entityId)) ids.push(record.entityId)
+    }
+    return index
+  }
+
+  function rewriteStore(records: JsonlRecord[]) {
+    ensureDataDir()
+    writeFileSync(recordsPath, `${records.map((record) => JSON.stringify(record)).join("\n")}\n`)
+    writeIndex(rebuildIndex(records))
+  }
+
+  function readRecords(): JsonlRecord[] {
+    const rawRecords = readRawRecords()
+    if (rawRecords.length === 0) return []
+    const normalized = normalizeRecords(rawRecords)
+    const rawSerialized = rawRecords.map((record) => JSON.stringify(record))
+    const normalizedSerialized = normalized.map((record) => JSON.stringify(record))
+    if (
+      rawSerialized.length !== normalizedSerialized.length ||
+      rawSerialized.some((line, index) => line !== normalizedSerialized[index])
+    ) {
+      rewriteStore(normalized)
+    }
+    return normalized
   }
 
   function currentRevision(records: JsonlRecord[], entityType: EntityType, entityId: string) {

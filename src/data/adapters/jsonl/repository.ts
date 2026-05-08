@@ -3,6 +3,7 @@ import type { Repository } from "@/data/repository"
 
 export type MigrationContext = {
   records: JsonlRecord[]
+  record: JsonlRecord
 }
 
 export type Migrator = (payload: unknown, ctx: MigrationContext) => unknown
@@ -25,7 +26,7 @@ export function createRecordRepository<T extends { id: string }>(
   migrate?: Migrator,
 ): Repository<T> {
   function parseRecord(record: JsonlRecord, records: JsonlRecord[]): T {
-    const payload = migrate ? migrate(record.payload, { records }) : record.payload
+    const payload = migrate ? migrate(record.payload, { records, record }) : record.payload
     return schema.parse(payload)
   }
 

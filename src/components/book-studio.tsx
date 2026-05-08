@@ -45,8 +45,7 @@ type BookStudioProps = {
   workspace: BookWorkspace
   selectedBookId: string
 }
-
-type BookGenerationStep = Exclude<GenerationStep, "asset-sheet">
+type BookGenerationStep = GenerationStep
 
 function activeVersions(versions: Version[], bookId: string) {
   return versions.filter((version) => version.bookId === bookId)
@@ -71,9 +70,6 @@ export function BookStudio({ workspace, selectedBookId }: BookStudioProps) {
       : workspace.selectedWorld
   const selectedPages = selectedBook
     ? getReadingOrderPages(workspace.pages.filter((page) => page.bookId === selectedBook.id))
-    : []
-  const selectedChapters = selectedBook
-    ? workspace.chapters.filter((chapter) => chapter.bookId === selectedBook.id).sort((a, b) => a.order - b.order)
     : []
   const selectedCharacters = selectedWorld
     ? workspace.characters.filter((character) => character.worldId === selectedWorld.id)
@@ -409,7 +405,6 @@ export function BookStudio({ workspace, selectedBookId }: BookStudioProps) {
                   <TableHeader>
                     <TableRow>
                       <TableHead>Page</TableHead>
-                      <TableHead>Chapter</TableHead>
                       <TableHead>Text</TableHead>
                       <TableHead>Assets</TableHead>
                       <TableHead />
@@ -417,7 +412,6 @@ export function BookStudio({ workspace, selectedBookId }: BookStudioProps) {
                   </TableHeader>
                   <TableBody>
 	                    {selectedPages.map((page) => {
-	                      const chapter = selectedChapters.find((entry) => entry.id === page.chapterId)
 	                      const editablePage = pageEditor?.id === page.id ? pageEditor : page
 	                      return (
 	                        <TableRow key={page.id}>
@@ -425,7 +419,6 @@ export function BookStudio({ workspace, selectedBookId }: BookStudioProps) {
                             <div className="font-medium">{page.title}</div>
                             <div className="text-xs text-muted-foreground">Page {page.order}</div>
                           </TableCell>
-                          <TableCell className="align-top text-sm text-muted-foreground">{chapter?.title ?? "Unassigned"}</TableCell>
                           <TableCell className="max-w-[24rem] align-top text-sm text-muted-foreground">
                             <p className="line-clamp-3">{page.text}</p>
                           </TableCell>
@@ -773,12 +766,16 @@ export function BookStudio({ workspace, selectedBookId }: BookStudioProps) {
 	              <Badge variant="outline" className="rounded-md">{selectedDraft?.id ?? "n/a"}</Badge>
 	            </div>
             <div className="flex items-center justify-between gap-3">
-              <span className="text-muted-foreground">Chapters</span>
-              <span className="font-medium">{selectedChapters.length}</span>
-            </div>
-            <div className="flex items-center justify-between gap-3">
               <span className="text-muted-foreground">Pages</span>
               <span className="font-medium">{selectedPages.length}</span>
+            </div>
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-muted-foreground">Characters</span>
+              <span className="font-medium">{selectedCharacters.length}</span>
+            </div>
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-muted-foreground">Settings</span>
+              <span className="font-medium">{selectedSettings.length}</span>
             </div>
             <div className="flex items-center justify-between gap-3">
               <span className="text-muted-foreground">Jobs</span>

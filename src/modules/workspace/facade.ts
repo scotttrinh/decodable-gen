@@ -1,9 +1,8 @@
 import type { PersistenceAdapter } from "@/data/adapters/types"
 
 import type { World } from "@/modules/world/types"
-import type { Book, Chapter, Draft, Page, Version, BookSnapshot } from "@/modules/book/types"
-import type { Character, Setting } from "@/modules/canon/types"
-import type { AssetProject, AssetProjectVersion } from "@/modules/asset/types"
+import type { Book, Draft, Page, Version, BookSnapshot } from "@/modules/book/types"
+import type { Character, ImageGeneration, Setting } from "@/modules/canon/types"
 import type { GenerationJob, Illustration } from "@/modules/generation/types"
 
 import {
@@ -12,28 +11,22 @@ import {
 } from "@/modules/world/repository"
 import {
   createBookRepository,
-  createChapterRepository,
   createDraftRepository,
   createPageRepository,
   createVersionRepository,
   type BookRepository,
-  type ChapterRepository,
   type DraftRepository,
   type PageRepository,
   type VersionRepository,
 } from "@/modules/book/repository"
 import {
   createCharacterRepository,
+  createImageGenerationRepository,
   createSettingRepository,
   type CharacterRepository,
+  type ImageGenerationRepository,
   type SettingRepository,
 } from "@/modules/canon/repository"
-import {
-  createAssetProjectRepository,
-  createAssetProjectVersionRepository,
-  type AssetProjectRepository,
-  type AssetProjectVersionRepository,
-} from "@/modules/asset/repository"
 import {
   createGenerationJobRepository,
   createIllustrationRepository,
@@ -49,19 +42,16 @@ export interface Workspace {
   books: BookRepository
   drafts: DraftRepository
   versions: VersionRepository
-  chapters: ChapterRepository
   pages: PageRepository
   characters: CharacterRepository
   settings: SettingRepository
-  assetProjects: AssetProjectRepository
-  assetProjectVersions: AssetProjectVersionRepository
+  imageGenerations: ImageGenerationRepository
   illustrations: IllustrationRepository
   generationJobs: GenerationJobRepository
   ensureSeeded(): void
   snapshot(): WorkspaceSnapshot
   view(selectedBookId?: string): BookWorkspaceView
   bookSnapshot(bookId: string): BookSnapshot | undefined
-  assetProjectSnapshot(assetProjectId: string): { project: AssetProject } | undefined
 }
 
 function defaultWorld(id: string): World {
@@ -81,12 +71,10 @@ export function createWorkspace(adapter: PersistenceAdapter): Workspace {
     books: createBookRepository(adapter),
     drafts: createDraftRepository(adapter),
     versions: createVersionRepository(adapter),
-    chapters: createChapterRepository(adapter),
     pages: createPageRepository(adapter),
     characters: createCharacterRepository(adapter),
     settings: createSettingRepository(adapter),
-    assetProjects: createAssetProjectRepository(adapter),
-    assetProjectVersions: createAssetProjectVersionRepository(adapter),
+    imageGenerations: createImageGenerationRepository(adapter),
     illustrations: createIllustrationRepository(adapter),
     generationJobs: createGenerationJobRepository(adapter),
   }
@@ -105,12 +93,10 @@ export function createWorkspace(adapter: PersistenceAdapter): Workspace {
       books: repos.books.findAll(),
       drafts: repos.drafts.findAll(),
       versions: repos.versions.findAll(),
-      assetProjects: repos.assetProjects.findAll(),
-      assetProjectVersions: repos.assetProjectVersions.findAll(),
-      chapters: repos.chapters.findAll(),
       pages: repos.pages.findAll(),
       characters: repos.characters.findAll(),
       settings: repos.settings.findAll(),
+      imageGenerations: repos.imageGenerations.findAll(),
       illustrations: repos.illustrations.findAll(),
       generationJobs: repos.generationJobs.findAll(),
     }
@@ -148,19 +134,13 @@ export function createWorkspace(adapter: PersistenceAdapter): Workspace {
       world,
       book,
       draft,
-      chapters: repos.chapters.findAll().filter((chapter: Chapter) => chapter.bookId === bookId),
       pages: repos.pages.findAll().filter((page: Page) => page.bookId === bookId),
-      characters: repos.characters
+      characters: repos.characters.findAll().filter((character: Character) => character.worldId === world.id),
+      settings: repos.settings.findAll().filter((setting: Setting) => setting.worldId === world.id),
+      imageGenerations: repos.imageGenerations
         .findAll()
-        .filter((character: Character) => character.bookId === bookId),
-      settings: repos.settings.findAll().filter((setting: Setting) => setting.bookId === bookId),
+        .filter((imageGeneration: ImageGeneration) => imageGeneration.worldId === world.id),
     }
-  }
-
-  function assetProjectSnapshot(assetProjectId: string) {
-    const project = repos.assetProjects.find(assetProjectId)
-    if (!project) return undefined
-    return { project }
   }
 
   const workspace: Workspace = {
@@ -169,7 +149,6 @@ export function createWorkspace(adapter: PersistenceAdapter): Workspace {
     snapshot,
     view,
     bookSnapshot,
-    assetProjectSnapshot,
   }
 
   return workspace
@@ -180,13 +159,11 @@ export type {
   World,
   Book,
   Draft,
-  Chapter,
   Page,
   Version,
   Character,
+  ImageGeneration,
   Setting,
-  AssetProject,
-  AssetProjectVersion,
   GenerationJob,
   Illustration,
 }

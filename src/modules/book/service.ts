@@ -2,7 +2,6 @@ import {
   defaultExportFormats,
   type Book,
   type BookSnapshot,
-  type Chapter,
   type Draft,
   type Page,
   type Version,
@@ -66,7 +65,6 @@ export function createBook(
     bookId: book.id,
     outline: [],
     pageOrder: [],
-    chapterOrder: [],
     illustrationNotes: [],
     exportFormats: defaultExportFormats,
     notes: "",
@@ -166,31 +164,14 @@ export function updatePage(
   })
 }
 
-export function updateChapter(
-  workspace: Workspace,
-  bookId: string,
-  chapterId: string,
-  patch: Partial<Chapter>,
-) {
-  const snapshot = workspace.bookSnapshot(bookId)
-  if (!snapshot) throw new Error(`Book ${bookId} not found`)
-  const chapter = snapshot.chapters.find((entry) => entry.id === chapterId)
-  if (!chapter) throw new Error(`Chapter ${chapterId} not found`)
-  return workspace.chapters.upsert({
-    ...chapter,
-    ...patch,
-    updatedAt: getNow(),
-  })
-}
-
 export function saveBookSnapshot(workspace: Workspace, snapshot: BookSnapshot) {
   workspace.worlds.upsert(snapshot.world)
   workspace.books.upsert(snapshot.book)
   workspace.drafts.upsert(snapshot.draft)
-  for (const chapter of snapshot.chapters) workspace.chapters.upsert(chapter)
   for (const page of snapshot.pages) workspace.pages.upsert(page)
   for (const character of snapshot.characters) workspace.characters.upsert(character)
   for (const setting of snapshot.settings) workspace.settings.upsert(setting)
+  for (const imageGeneration of snapshot.imageGenerations) workspace.imageGenerations.upsert(imageGeneration)
   return snapshot
 }
 

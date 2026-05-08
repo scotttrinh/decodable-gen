@@ -3,12 +3,10 @@ export const entityTypes = [
   "book",
   "draft",
   "version",
-  "assetProject",
-  "assetProjectVersion",
-  "chapter",
   "page",
   "character",
   "setting",
+  "imageGeneration",
   "illustration",
   "generationJob",
 ] as const

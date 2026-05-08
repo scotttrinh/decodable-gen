@@ -6,8 +6,6 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest"
 
 import { createJsonlAdapter } from "@/data/adapters/jsonl/adapter"
 import { createWorkspace } from "@/modules/workspace/facade"
-import { buildAssetProjectDraft } from "@/modules/asset/prompt"
-import { saveAssetProject } from "@/modules/asset/service"
 
 describe("jsonl adapter", () => {
   let tempDir: string
@@ -20,53 +18,7 @@ describe("jsonl adapter", () => {
     rmSync(tempDir, { recursive: true, force: true })
   })
 
-  it("backfills missing entity buckets in an older index file", () => {
-    const project = buildAssetProjectDraft({
-      bookId: "book-1",
-      worldId: "world-1",
-      kind: "character",
-      name: "Milo",
-      description: "A kind child with a lantern.",
-      continuityNotes: "Keep the lantern in both hands.",
-    })
-
-    const dataDir = join(tempDir, ".data")
-    const indexPath = join(dataDir, "index.json")
-    const recordsPath = join(dataDir, "records.jsonl")
-    mkdirSync(dataDir, { recursive: true })
-    const legacyRecord = {
-      entityType: "assetProject",
-      entityId: project.id,
-      revision: 1,
-      timestamp: project.createdAt,
-      payload: project,
-    }
-    const legacyIndex = {
-      updatedAt: project.updatedAt,
-      latestByEntityKey: {},
-      entityIdsByType: {
-        book: [],
-        draft: [],
-        version: [],
-        chapter: [],
-        page: [],
-        character: [],
-        setting: [],
-        illustration: [],
-        generationJob: [],
-      },
-    }
-    writeFileSync(recordsPath, `${JSON.stringify(legacyRecord)}\n`)
-    writeFileSync(indexPath, `${JSON.stringify(legacyIndex, null, 2)}\n`)
-
-    const ws = createWorkspace(createJsonlAdapter(tempDir))
-    expect(() => saveAssetProject(ws, project)).not.toThrow()
-
-    const data = ws.snapshot()
-    expect(data.assetProjects.some((entry) => entry.id === project.id)).toBe(true)
-  })
-
-  it("normalizes legacy records into a default world", () => {
+  it("migrates legacy records into canonical entities on load", () => {
     const dataDir = join(tempDir, ".data")
     mkdirSync(dataDir, { recursive: true })
     const now = "2026-05-08T00:00:00.000Z"
@@ -116,9 +68,9 @@ describe("jsonl adapter", () => {
       scope: "book",
       name: "Legacy Character",
       role: "",
-      description: "",
-      visualNotes: "",
-      continuityNotes: "",
+      description: "A legacy character.",
+      visualNotes: "Legacy visual notes.",
+      continuityNotes: "Keep the lantern in both hands.",
       updatedAt: now,
     }
     const legacySetting = {
@@ -126,13 +78,70 @@ describe("jsonl adapter", () => {
       bookId: "book-legacy",
       scope: "book",
       name: "Legacy Setting",
-      description: "",
-      sensoryNotes: "",
+      description: "A legacy setting.",
+      sensoryNotes: "Legacy sensory notes.",
+      updatedAt: now,
+    }
+    const legacyAssetProject = {
+      id: "asset-project-legacy",
+      bookId: "book-legacy",
+      worldId: "world-legacy",
+      assetId: "character-migrated",
+      kind: "character",
+      status: "draft",
+      name: "Migrated Character",
+      description: "A migrated character.",
+      styleGuide: "Legacy style guide.",
+      layoutSpec: {
+        canvas: { orientation: "portrait", aspectRatio: "4:5", labelPlacement: "bottom" },
+        composition: "Legacy composition.",
+        panels: [],
+        annotationNotes: [],
+      },
+      continuityNotes: "Keep the lantern in both hands.",
+      prompt: "Legacy prompt",
+      generatedOutput: {
+        kind: "character",
+        prompt: "Legacy prompt",
+        imageUrl: "/legacy.png",
+        imagePath: "legacy.png",
+        mediaType: "image/png",
+        tweaks: "",
+        model: "legacy-model",
+      },
+      latestVersionId: undefined,
+      createdAt: now,
+      updatedAt: now,
+    }
+    const legacyGenerationJob = {
+      id: "job-legacy",
+      bookId: "book-legacy",
+      step: "asset-sheet",
+      model: "legacy-model",
+      prompt: "Legacy asset sheet prompt",
+      parameters: { assetProjectId: "asset-project-legacy" },
+      output: {},
+      status: "complete",
+      createdAt: now,
       updatedAt: now,
     }
     const records = [
+      {
+        entityType: "world",
+        entityId: "world-legacy",
+        revision: 1,
+        timestamp: now,
+        payload: {
+          id: "world-legacy",
+          name: "Legacy World",
+          description: "Legacy world",
+          createdAt: now,
+          updatedAt: now,
+        },
+      },
       { entityType: "book", entityId: legacyBook.id, revision: 1, timestamp: now, payload: legacyBook },
       { entityType: "draft", entityId: legacyDraft.id, revision: 1, timestamp: now, payload: legacyDraft },
+      { entityType: "chapter", entityId: "chapter-legacy", revision: 1, timestamp: now, payload: { id: "chapter-legacy" } },
       { entityType: "page", entityId: legacyPage.id, revision: 1, timestamp: now, payload: legacyPage },
       {
         entityType: "character",
@@ -148,6 +157,20 @@ describe("jsonl adapter", () => {
         timestamp: now,
         payload: legacySetting,
       },
+      {
+        entityType: "assetProject",
+        entityId: legacyAssetProject.id,
+        revision: 1,
+        timestamp: now,
+        payload: legacyAssetProject,
+      },
+      {
+        entityType: "generationJob",
+        entityId: legacyGenerationJob.id,
+        revision: 1,
+        timestamp: now,
+        payload: legacyGenerationJob,
+      },
     ]
     writeFileSync(
       join(dataDir, "records.jsonl"),
@@ -156,13 +179,20 @@ describe("jsonl adapter", () => {
 
     const ws = createWorkspace(createJsonlAdapter(tempDir))
     const data = ws.snapshot()
-    const worldId = data.worlds[0]?.id
 
-    expect(data.worlds).toHaveLength(1)
-    expect(worldId).toBeTruthy()
-    expect(data.books[0].worldId).toBe(worldId)
-    expect(data.pages[0].worldId).toBe(worldId)
-    expect(data.characters[0].worldId).toBe(worldId)
-    expect(data.settings[0].worldId).toBe(worldId)
+    expect(data.books).toHaveLength(1)
+    expect(data.drafts).toHaveLength(1)
+    expect(data.pages).toHaveLength(1)
+    expect(data.characters).toHaveLength(2)
+    expect(data.settings).toHaveLength(1)
+    expect(data.imageGenerations).toHaveLength(1)
+    expect(data.generationJobs).toHaveLength(1)
+    expect(data.generationJobs[0].step).toBe("illustrations")
+    expect(data.characters.some((entry) => entry.id === legacyCharacter.id)).toBe(true)
+    expect(data.characters.some((entry) => entry.id === "character-migrated")).toBe(true)
+    expect(data.settings.some((entry) => entry.id === legacySetting.id)).toBe(true)
+    expect(data.pages[0].worldId).toBe(data.worlds[0]?.id)
+    expect(data.pages[0]).not.toHaveProperty("chapterId")
+    expect(data.drafts[0]).not.toHaveProperty("chapterOrder")
   })
 })
