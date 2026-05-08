@@ -1,5 +1,5 @@
 import type { JsonlRecord } from "@/data/adapters/types"
-import type { Migrator } from "@/data/adapters/jsonl/repository"
+import type { Migration } from "./types"
 
 const WORLD_BEARING_TYPES = new Set([
   "book",
@@ -11,7 +11,7 @@ const WORLD_BEARING_TYPES = new Set([
   "assetProjectVersion",
 ])
 
-export function inferLegacyWorldId(records: JsonlRecord[]) {
+function inferLegacyWorldId(records: JsonlRecord[]) {
   const worldRecord = records.find((record) => record.entityType === "world")
   if (worldRecord) return worldRecord.entityId
 
@@ -156,149 +156,13 @@ function normalizeLegacyGenerationJob(record: JsonlRecord): JsonlRecord {
   }
 }
 
-export function normalizeRecords(records: JsonlRecord[]): JsonlRecord[] {
-  const worldId = inferLegacyWorldId(records)
-  const output: JsonlRecord[] = []
-
-  for (const record of records) {
-    if (record.entityType === "chapter" || record.entityType === "assetProjectVersion") {
-      continue
-    }
-    if (record.entityType === "assetProject") {
-      output.push(...normalizeLegacyAssetProject(record, worldId))
-      continue
-    }
-    if (record.entityType === "character" || record.entityType === "setting") {
-      const raw = (record.payload ?? {}) as Record<string, unknown>
-      const base = {
-        id: typeof raw.id === "string" ? raw.id : record.entityId,
-        worldId: typeof raw.worldId === "string" ? raw.worldId : worldId,
-        name: typeof raw.name === "string" ? raw.name : "",
-        description: typeof raw.description === "string" ? raw.description : "",
-        createdAt: typeof raw.createdAt === "string" ? raw.createdAt : record.timestamp,
-        updatedAt: typeof raw.updatedAt === "string" ? raw.updatedAt : record.timestamp,
-      }
-      output.push({
-        ...record,
-        payload:
-          record.entityType === "character"
-            ? {
-                ...base,
-                visualNotes: typeof raw.visualNotes === "string" ? raw.visualNotes : "",
-                continuityNotes: typeof raw.continuityNotes === "string" ? raw.continuityNotes : "",
-                styleGuide: typeof raw.styleGuide === "string" ? raw.styleGuide : undefined,
-                referenceImageUrl:
-                  typeof raw.referenceImageUrl === "string" ? raw.referenceImageUrl : undefined,
-                latestImageGenerationId:
-                  typeof raw.latestImageGenerationId === "string"
-                    ? raw.latestImageGenerationId
-                    : undefined,
-              }
-            : {
-                ...base,
-                sensoryNotes: typeof raw.sensoryNotes === "string" ? raw.sensoryNotes : "",
-                continuityNotes: typeof raw.continuityNotes === "string" ? raw.continuityNotes : "",
-                styleGuide: typeof raw.styleGuide === "string" ? raw.styleGuide : undefined,
-                referenceImageUrl:
-                  typeof raw.referenceImageUrl === "string" ? raw.referenceImageUrl : undefined,
-                latestImageGenerationId:
-                  typeof raw.latestImageGenerationId === "string"
-                    ? raw.latestImageGenerationId
-                    : undefined,
-              },
-      })
-      continue
-    }
-    if (record.entityType === "imageGeneration") {
-      const raw = (record.payload ?? {}) as Record<string, unknown>
-      output.push({
-        ...record,
-        payload: {
-          id: typeof raw.id === "string" ? raw.id : record.entityId,
-          worldId: typeof raw.worldId === "string" ? raw.worldId : worldId,
-          subjectKind: raw.subjectKind === "setting" ? "setting" : "character",
-          subjectId: typeof raw.subjectId === "string" ? raw.subjectId : "",
-          prompt: typeof raw.prompt === "string" ? raw.prompt : "",
-          adjustments: typeof raw.adjustments === "string" ? raw.adjustments : undefined,
-          parentGenerationId:
-            typeof raw.parentGenerationId === "string" ? raw.parentGenerationId : undefined,
-          imageUrl: typeof raw.imageUrl === "string" ? raw.imageUrl : undefined,
-          imagePath: typeof raw.imagePath === "string" ? raw.imagePath : undefined,
-          mediaType: typeof raw.mediaType === "string" ? raw.mediaType : undefined,
-          model: typeof raw.model === "string" ? raw.model : "unknown-model",
-          source: raw.source === "ai-gateway" ? "ai-gateway" : "local-fallback",
-          createdAt: typeof raw.createdAt === "string" ? raw.createdAt : record.timestamp,
-        },
-      })
-      continue
-    }
-    if (record.entityType === "generationJob") {
-      output.push(normalizeLegacyGenerationJob(record))
-      continue
-    }
-    if (record.entityType === "page") {
-      const raw = (record.payload ?? {}) as Record<string, unknown>
-      output.push({
-        ...record,
-        payload: {
-          id: typeof raw.id === "string" ? raw.id : record.entityId,
-          bookId: typeof raw.bookId === "string" ? raw.bookId : "",
-          worldId: typeof raw.worldId === "string" ? raw.worldId : worldId,
-          order: typeof raw.order === "number" ? raw.order : 0,
-          title: typeof raw.title === "string" ? raw.title : "",
-          text: typeof raw.text === "string" ? raw.text : "",
-          phonics: Array.isArray(raw.phonics) ? raw.phonics : [],
-          vocabulary: Array.isArray(raw.vocabulary) ? raw.vocabulary : [],
-          illustrationPrompt: typeof raw.illustrationPrompt === "string" ? raw.illustrationPrompt : "",
-          characterIds: Array.isArray(raw.characterIds) ? raw.characterIds : [],
-          settingIds: Array.isArray(raw.settingIds) ? raw.settingIds : [],
-          updatedAt: typeof raw.updatedAt === "string" ? raw.updatedAt : record.timestamp,
-        },
-      })
-      continue
-    }
-    if (record.entityType === "book") {
-      output.push({
-        ...record,
-        payload: withWorldId(record.payload, worldId),
-      })
-      continue
-    }
-    if (record.entityType === "draft") {
-      const raw = (record.payload ?? {}) as Record<string, unknown>
-      output.push({
-        ...record,
-        payload: {
-          id: typeof raw.id === "string" ? raw.id : record.entityId,
-          bookId: typeof raw.bookId === "string" ? raw.bookId : "",
-          outline: Array.isArray(raw.outline) ? raw.outline : [],
-          pageOrder: Array.isArray(raw.pageOrder) ? raw.pageOrder : [],
-          illustrationNotes: Array.isArray(raw.illustrationNotes) ? raw.illustrationNotes : [],
-          exportFormats: Array.isArray(raw.exportFormats) ? raw.exportFormats : [],
-          notes: typeof raw.notes === "string" ? raw.notes : "",
-          updatedAt: typeof raw.updatedAt === "string" ? raw.updatedAt : record.timestamp,
-        },
-      })
-      continue
-    }
-    if (record.entityType === "version") {
-      output.push({
-        ...record,
-        payload: backfillVersionPayload(record.payload, { records, record }),
-      })
-      continue
-    }
-    output.push(record)
-  }
-
-  return output
+function bookIdFromSnapshot(book: Record<string, unknown>, raw: Record<string, unknown>) {
+  if (typeof book.id === "string") return String(book.id)
+  if (typeof raw.bookId === "string") return raw.bookId
+  return ""
 }
 
-export const backfillWorldId: Migrator = (payload, { records, record }) => {
-  return withCreatedAt(withWorldId(payload, inferLegacyWorldId(records)), record)
-}
-
-export const backfillVersionPayload: Migrator = (payload, { records, record }) => {
+function normalizeVersionPayload(payload: unknown, { records, record }: { records: JsonlRecord[]; record: JsonlRecord }) {
   const worldId = inferLegacyWorldId(records)
   const raw = (payload ?? {}) as Record<string, unknown>
   const snapshot = (raw.snapshot ?? {}) as Record<string, unknown>
@@ -443,8 +307,147 @@ export const backfillVersionPayload: Migrator = (payload, { records, record }) =
   }
 }
 
-function bookIdFromSnapshot(book: Record<string, unknown>, raw: Record<string, unknown>) {
-  if (typeof book.id === "string") return String(book.id)
-  if (typeof raw.bookId === "string") return raw.bookId
-  return ""
+export const migration: Migration = {
+  id: "20260508120000_legacy_normalize",
+  description: "Fold legacy on-read normalization into a real migration.",
+  up(records) {
+    const worldId = inferLegacyWorldId(records)
+    const output: JsonlRecord[] = []
+
+    for (const record of records) {
+      if (record.entityType === ("chapter" as any) || record.entityType === ("assetProjectVersion" as any)) {
+        continue
+      }
+      if (record.entityType === ("assetProject" as any)) {
+        output.push(...normalizeLegacyAssetProject(record, worldId))
+        continue
+      }
+      if (record.entityType === "character" || record.entityType === "setting") {
+        const raw = (record.payload ?? {}) as Record<string, unknown>
+        const base = {
+          id: typeof raw.id === "string" ? raw.id : record.entityId,
+          worldId: typeof raw.worldId === "string" ? raw.worldId : worldId,
+          name: typeof raw.name === "string" ? raw.name : "",
+          description: typeof raw.description === "string" ? raw.description : "",
+          createdAt: typeof raw.createdAt === "string" ? raw.createdAt : record.timestamp,
+          updatedAt: typeof raw.updatedAt === "string" ? raw.updatedAt : record.timestamp,
+        }
+        output.push({
+          ...record,
+          payload:
+            record.entityType === "character"
+              ? {
+                  ...base,
+                  visualNotes: typeof raw.visualNotes === "string" ? raw.visualNotes : "",
+                  continuityNotes: typeof raw.continuityNotes === "string" ? raw.continuityNotes : "",
+                  styleGuide: typeof raw.styleGuide === "string" ? raw.styleGuide : undefined,
+                  referenceImageUrl:
+                    typeof raw.referenceImageUrl === "string" ? raw.referenceImageUrl : undefined,
+                  latestImageGenerationId:
+                    typeof raw.latestImageGenerationId === "string"
+                      ? raw.latestImageGenerationId
+                      : undefined,
+                }
+              : {
+                  ...base,
+                  sensoryNotes: typeof raw.sensoryNotes === "string" ? raw.sensoryNotes : "",
+                  continuityNotes: typeof raw.continuityNotes === "string" ? raw.continuityNotes : "",
+                  styleGuide: typeof raw.styleGuide === "string" ? raw.styleGuide : undefined,
+                  referenceImageUrl:
+                    typeof raw.referenceImageUrl === "string" ? raw.referenceImageUrl : undefined,
+                  latestImageGenerationId:
+                    typeof raw.latestImageGenerationId === "string"
+                      ? raw.latestImageGenerationId
+                      : undefined,
+                },
+        })
+        continue
+      }
+      if (record.entityType === "imageGeneration") {
+        const raw = (record.payload ?? {}) as Record<string, unknown>
+        output.push({
+          ...record,
+          payload: {
+            id: typeof raw.id === "string" ? raw.id : record.entityId,
+            worldId: typeof raw.worldId === "string" ? raw.worldId : worldId,
+            subjectKind: raw.subjectKind === "setting" ? "setting" : "character",
+            subjectId: typeof raw.subjectId === "string" ? raw.subjectId : "",
+            prompt: typeof raw.prompt === "string" ? raw.prompt : "",
+            adjustments: typeof raw.adjustments === "string" ? raw.adjustments : undefined,
+            parentGenerationId:
+              typeof raw.parentGenerationId === "string" ? raw.parentGenerationId : undefined,
+            imageUrl: typeof raw.imageUrl === "string" ? raw.imageUrl : undefined,
+            imagePath: typeof raw.imagePath === "string" ? raw.imagePath : undefined,
+            mediaType: typeof raw.mediaType === "string" ? raw.mediaType : undefined,
+            model: typeof raw.model === "string" ? raw.model : "unknown-model",
+            source: raw.source === "ai-gateway" ? "ai-gateway" : "local-fallback",
+            createdAt: typeof raw.createdAt === "string" ? raw.createdAt : record.timestamp,
+          },
+        })
+        continue
+      }
+      if (record.entityType === "generationJob") {
+        output.push(normalizeLegacyGenerationJob(record))
+        continue
+      }
+      if (record.entityType === "page") {
+        const raw = (record.payload ?? {}) as Record<string, unknown>
+        output.push({
+          ...record,
+          payload: {
+            id: typeof raw.id === "string" ? raw.id : record.entityId,
+            bookId: typeof raw.bookId === "string" ? raw.bookId : "",
+            worldId: typeof raw.worldId === "string" ? raw.worldId : worldId,
+            order: typeof raw.order === "number" ? raw.order : 0,
+            title: typeof raw.title === "string" ? raw.title : "",
+            text: typeof raw.text === "string" ? raw.text : "",
+            phonics: Array.isArray(raw.phonics) ? raw.phonics : [],
+            vocabulary: Array.isArray(raw.vocabulary) ? raw.vocabulary : [],
+            illustrationPrompt: typeof raw.illustrationPrompt === "string" ? raw.illustrationPrompt : "",
+            characterIds: Array.isArray(raw.characterIds) ? raw.characterIds : [],
+            settingIds: Array.isArray(raw.settingIds) ? raw.settingIds : [],
+            updatedAt: typeof raw.updatedAt === "string" ? raw.updatedAt : record.timestamp,
+          },
+        })
+        continue
+      }
+      if (record.entityType === "book") {
+        output.push({
+          ...record,
+          payload: withWorldId(record.payload, worldId),
+        })
+        continue
+      }
+      if (record.entityType === "draft") {
+        const raw = (record.payload ?? {}) as Record<string, unknown>
+        output.push({
+          ...record,
+          payload: {
+            id: typeof raw.id === "string" ? raw.id : record.entityId,
+            bookId: typeof raw.bookId === "string" ? raw.bookId : "",
+            outline: Array.isArray(raw.outline) ? raw.outline : [],
+            pageOrder: Array.isArray(raw.pageOrder) ? raw.pageOrder : [],
+            illustrationNotes: Array.isArray(raw.illustrationNotes) ? raw.illustrationNotes : [],
+            exportFormats: Array.isArray(raw.exportFormats) ? raw.exportFormats : [],
+            notes: typeof raw.notes === "string" ? raw.notes : "",
+            updatedAt: typeof raw.updatedAt === "string" ? raw.updatedAt : record.timestamp,
+          },
+        })
+        continue
+      }
+      if (record.entityType === "version") {
+        output.push({
+          ...record,
+          payload: normalizeVersionPayload(record.payload, { records, record }),
+        })
+        continue
+      }
+      output.push(record)
+    }
+
+    return output
+  },
+  down() {
+    throw new Error("Down migration for legacy_normalize is not possible (lossy transformations occurred).")
+  },
 }

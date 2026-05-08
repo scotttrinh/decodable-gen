@@ -1,4 +1,5 @@
-import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
+import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs"
+import { join } from "node:path"
 
 import {
   entityTypes,
@@ -7,8 +8,15 @@ import {
   type PersistenceAdapter,
   type StoreIndex,
 } from "@/data/adapters/types"
-import { normalizeRecords } from "@/data/adapters/jsonl/migrations"
 import { resolveJsonlPaths } from "@/data/adapters/jsonl/paths"
+import type { MigrationRecordPayload } from "@/data/migrations/types"
+
+export class MigrationsPendingError extends Error {
+  constructor(public pendingIds: string[]) {
+    super(`Migrations pending: ${pendingIds.join(", ")}. Run "pnpm run migrate:up" to apply them.`)
+    this.name = "MigrationsPendingError"
+  }
+}
 
 const emptyIndex = (): StoreIndex => ({
   updatedAt: new Date().toISOString(),
@@ -34,7 +42,11 @@ function normalizeIndex(index: Partial<StoreIndex>): StoreIndex {
   }
 }
 
-export function createJsonlAdapter(rootDir?: string): PersistenceAdapter {
+export function createJsonlAdapter(
+  rootDirOrOptions?: string | { rootDir?: string; skipMigrationGuard?: boolean },
+): PersistenceAdapter {
+  const rootDir = typeof rootDirOrOptions === "string" ? rootDirOrOptions : rootDirOrOptions?.rootDir
+  const skipMigrationGuard = typeof rootDirOrOptions === "object" ? !!rootDirOrOptions.skipMigrationGuard : false
   const { dataDir, recordsPath, indexPath } = resolveJsonlPaths(rootDir)
 
   function ensureDataDir() {
@@ -84,29 +96,60 @@ export function createJsonlAdapter(rootDir?: string): PersistenceAdapter {
     writeIndex(rebuildIndex(records))
   }
 
-  function readRecords(): JsonlRecord[] {
-    const rawRecords = readRawRecords()
-    if (rawRecords.length === 0) return []
-    const normalized = normalizeRecords(rawRecords)
-    const rawSerialized = rawRecords.map((record) => JSON.stringify(record))
-    const normalizedSerialized = normalized.map((record) => JSON.stringify(record))
-    if (
-      rawSerialized.length !== normalizedSerialized.length ||
-      rawSerialized.some((line, index) => line !== normalizedSerialized[index])
-    ) {
-      rewriteStore(normalized)
+  let migrationGuardChecked = false
+  function ensureMigrationsApplied(records: JsonlRecord[]) {
+    if (skipMigrationGuard || migrationGuardChecked) return
+
+    const migrationsDir = join(process.cwd(), "src/data/migrations")
+    if (!existsSync(migrationsDir)) {
+      migrationGuardChecked = true
+      return
     }
-    return normalized
+
+    const registeredIds = readdirSync(migrationsDir)
+      .filter((f) => /^\d{14}_[a-z0-9_]+\.ts$/.test(f))
+      .map((f) => f.replace(/\.ts$/, ""))
+      .sort()
+
+    if (registeredIds.length === 0) {
+      migrationGuardChecked = true
+      return
+    }
+
+    const migrationRecords = records.filter((r) => r.entityType === "migration")
+    const pending = registeredIds.filter((id) => {
+      const history = migrationRecords
+        .filter((r) => r.entityId === id)
+        .sort((a, b) => b.revision - a.revision)
+      const latest = history[0]
+      return !latest || (latest.payload as MigrationRecordPayload).direction !== "up"
+    })
+
+    if (pending.length > 0) {
+      throw new MigrationsPendingError(pending)
+    }
+
+    migrationGuardChecked = true
+  }
+
+  function readRecords(): JsonlRecord[] {
+    const records = readRawRecords()
+    if (records.length > 0) {
+      ensureMigrationsApplied(records)
+    }
+    return records
   }
 
   function currentRevision(records: JsonlRecord[], entityType: EntityType, entityId: string) {
     const key = `${entityType}:${entityId}`
-    return (
-      records.filter((record) => `${record.entityType}:${record.entityId}` === key).length + 1
-    )
+    return records.filter((record) => `${record.entityType}:${record.entityId}` === key).length + 1
   }
 
   function appendRecord(input: Parameters<PersistenceAdapter["appendRecord"]>[0]): JsonlRecord {
+    if (input.entityType === "migration" && !input.internal) {
+      throw new Error("Cannot append migration records directly. Use the migration runner.")
+    }
+
     ensureDataDir()
     const records = readRecords()
     const record: JsonlRecord = {
@@ -137,6 +180,7 @@ export function createJsonlAdapter(rootDir?: string): PersistenceAdapter {
   return {
     readRecords,
     appendRecord,
+    rewriteStore,
     ensureSeeded,
   }
 }

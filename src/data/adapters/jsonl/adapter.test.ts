@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest"
 
 import { createJsonlAdapter } from "@/data/adapters/jsonl/adapter"
 import { createWorkspace } from "@/modules/workspace/facade"
+import { MigrationRunner } from "@/data/migrations/runner"
 
 describe("jsonl adapter", () => {
   let tempDir: string
@@ -18,7 +19,7 @@ describe("jsonl adapter", () => {
     rmSync(tempDir, { recursive: true, force: true })
   })
 
-  it("migrates legacy records into canonical entities on load", () => {
+  it("migrates legacy records into canonical entities via the migration system", async () => {
     const dataDir = join(tempDir, ".data")
     mkdirSync(dataDir, { recursive: true })
     const now = "2026-05-08T00:00:00.000Z"
@@ -176,6 +177,10 @@ describe("jsonl adapter", () => {
       join(dataDir, "records.jsonl"),
       `${records.map((record) => JSON.stringify(record)).join("\n")}\n`,
     )
+
+    // Apply migrations
+    const runner = new MigrationRunner(tempDir)
+    await runner.up()
 
     const ws = createWorkspace(createJsonlAdapter(tempDir))
     const data = ws.snapshot()

@@ -9,6 +9,7 @@ export const entityTypes = [
   "imageGeneration",
   "illustration",
   "generationJob",
+  "migration",
 ] as const
 
 export type EntityType = (typeof entityTypes)[number]
@@ -32,6 +33,8 @@ export interface PersistenceAdapter {
   appendRecord(record: Omit<JsonlRecord, "revision" | "timestamp"> & {
     revision?: number
     timestamp?: string
+    internal?: boolean
   }): JsonlRecord
+  rewriteStore(records: JsonlRecord[]): void
   ensureSeeded(seed: () => void): void
 }

@@ -1,6 +1,5 @@
 import type { PersistenceAdapter } from "@/data/adapters/types"
 import { createRecordRepository } from "@/data/adapters/jsonl/repository"
-import { backfillWorldId } from "@/data/adapters/jsonl/migrations"
 import type { Repository } from "@/data/repository"
 import {
   characterSchema,
@@ -16,18 +15,13 @@ export type SettingRepository = Repository<Setting>
 export type ImageGenerationRepository = Repository<ImageGeneration>
 
 export function createCharacterRepository(adapter: PersistenceAdapter): CharacterRepository {
-  return createRecordRepository<Character>(adapter, "character", characterSchema, backfillWorldId)
+  return createRecordRepository<Character>(adapter, "character", characterSchema)
 }
 
 export function createSettingRepository(adapter: PersistenceAdapter): SettingRepository {
-  return createRecordRepository<Setting>(adapter, "setting", settingSchema, backfillWorldId)
+  return createRecordRepository<Setting>(adapter, "setting", settingSchema)
 }
 
 export function createImageGenerationRepository(adapter: PersistenceAdapter): ImageGenerationRepository {
-  return createRecordRepository<ImageGeneration>(
-    adapter,
-    "imageGeneration",
-    imageGenerationSchema,
-    backfillWorldId,
-  )
+  return createRecordRepository<ImageGeneration>(adapter, "imageGeneration", imageGenerationSchema)
 }

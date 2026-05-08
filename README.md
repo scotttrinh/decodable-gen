@@ -16,6 +16,17 @@ bun dev
 
 Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
 
+## Data Migrations
+
+This project uses a versioned data migration system for the local JSONL store.
+
+- `pnpm run migrate:status`: Check the status of migrations.
+- `pnpm run migrate:up`: Apply pending migrations.
+- `pnpm run migrate:down`: Roll back the last migration.
+- `pnpm run migrate:create <slug>`: Create a new migration file.
+
+Migrations are located in `src/data/migrations/`. Before any migration runs, a backup of the store is created in `.data/backups/`.
+
 ## Environment
 
 Copy `.env.example` to `.env.local` and set the AI Gateway key plus any model overrides you want to use.

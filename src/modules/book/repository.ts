@@ -1,9 +1,5 @@
 import type { PersistenceAdapter } from "@/data/adapters/types"
 import { createRecordRepository } from "@/data/adapters/jsonl/repository"
-import {
-  backfillVersionPayload,
-  backfillWorldId,
-} from "@/data/adapters/jsonl/migrations"
 import type { Repository } from "@/data/repository"
 import {
   bookSchema,
@@ -22,7 +18,7 @@ export type PageRepository = Repository<Page>
 export type VersionRepository = Repository<Version>
 
 export function createBookRepository(adapter: PersistenceAdapter): BookRepository {
-  return createRecordRepository<Book>(adapter, "book", bookSchema, backfillWorldId)
+  return createRecordRepository<Book>(adapter, "book", bookSchema)
 }
 
 export function createDraftRepository(adapter: PersistenceAdapter): DraftRepository {
@@ -30,9 +26,9 @@ export function createDraftRepository(adapter: PersistenceAdapter): DraftReposit
 }
 
 export function createPageRepository(adapter: PersistenceAdapter): PageRepository {
-  return createRecordRepository<Page>(adapter, "page", pageSchema, backfillWorldId)
+  return createRecordRepository<Page>(adapter, "page", pageSchema)
 }
 
 export function createVersionRepository(adapter: PersistenceAdapter): VersionRepository {
-  return createRecordRepository<Version>(adapter, "version", versionSchema, backfillVersionPayload)
+  return createRecordRepository<Version>(adapter, "version", versionSchema)
 }

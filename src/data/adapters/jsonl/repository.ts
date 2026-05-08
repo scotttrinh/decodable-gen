@@ -1,13 +1,6 @@
 import type { EntityType, JsonlRecord, PersistenceAdapter } from "@/data/adapters/types"
 import type { Repository } from "@/data/repository"
 
-export type MigrationContext = {
-  records: JsonlRecord[]
-  record: JsonlRecord
-}
-
-export type Migrator = (payload: unknown, ctx: MigrationContext) => unknown
-
 type Schema<T> = { parse(input: unknown): T }
 
 export function latestByType(records: JsonlRecord[], entityType: EntityType) {
@@ -23,11 +16,9 @@ export function createRecordRepository<T extends { id: string }>(
   adapter: PersistenceAdapter,
   entityType: EntityType,
   schema: Schema<T>,
-  migrate?: Migrator,
 ): Repository<T> {
-  function parseRecord(record: JsonlRecord, records: JsonlRecord[]): T {
-    const payload = migrate ? migrate(record.payload, { records, record }) : record.payload
-    return schema.parse(payload)
+  function parseRecord(record: JsonlRecord): T {
+    return schema.parse(record.payload)
   }
 
   return {
@@ -41,11 +32,11 @@ export function createRecordRepository<T extends { id: string }>(
       }
       const record = map.get(id)
       if (!record) return undefined
-      return parseRecord(record, records)
+      return parseRecord(record)
     },
     findAll() {
       const records = adapter.readRecords()
-      return latestByType(records, entityType).map((record) => parseRecord(record, records))
+      return latestByType(records, entityType).map((record) => parseRecord(record))
     },
     upsert(entity) {
       adapter.appendRecord({
