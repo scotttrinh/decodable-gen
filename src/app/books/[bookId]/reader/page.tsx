@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation"
+import Link from "next/link"
 
 import { Separator } from "@/components/ui/separator"
 import { getBookSnapshot } from "@/lib/store"
@@ -6,9 +7,9 @@ import { getBookSnapshot } from "@/lib/store"
 export default async function BookReaderPage({
   params,
 }: {
-  params: { bookId: string }
+  params: Promise<{ bookId: string }>
 }) {
-  const { bookId } = params
+  const { bookId } = await params
   const snapshot = getBookSnapshot(bookId)
   if (!snapshot) notFound()
 
@@ -20,6 +21,20 @@ export default async function BookReaderPage({
         <p className="text-xs uppercase tracking-[0.24em] text-muted-foreground">Web Export</p>
         <h1 className="mt-2 text-3xl font-semibold tracking-tight">{snapshot.book.title}</h1>
         <p className="mt-2 max-w-3xl text-sm text-muted-foreground">{snapshot.book.summary}</p>
+        <div className="mt-4 flex flex-wrap gap-2">
+          <Link
+            href={`/worlds/${snapshot.book.worldId}`}
+            className="inline-flex h-8 items-center rounded-xl border border-border bg-background px-3 text-sm font-medium transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+          >
+            Open World
+          </Link>
+          <Link
+            href={`/books/${snapshot.book.id}`}
+            className="inline-flex h-8 items-center rounded-xl border border-transparent bg-primary px-3 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+          >
+            Edit Book
+          </Link>
+        </div>
         <Separator className="my-6" />
         <div className="grid gap-4 md:grid-cols-2">
           {pages.map((page) => (

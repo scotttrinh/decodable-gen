@@ -24,6 +24,7 @@ describe("asset project prompt and generation", () => {
 
     const characterProject = createAssetProject({
       bookId: "book-1",
+      worldId: "world-1",
       kind: "character",
       name: "Milo",
       description: "A kind child with a lantern.",
@@ -31,6 +32,7 @@ describe("asset project prompt and generation", () => {
     })
     const settingProject = createAssetProject({
       bookId: "book-1",
+      worldId: "world-1",
       kind: "setting",
       name: "Blue Cave",
       description: "A reflective tunnel with cool light.",
@@ -56,6 +58,7 @@ describe("asset project prompt and generation", () => {
     store.ensureSeededWorkspace()
     const project = createAssetProject({
       bookId: "book-1",
+      worldId: "world-1",
       kind: "character",
       name: "Milo",
       description: "A kind child with a lantern.",

@@ -36,6 +36,20 @@ export const assetKindSchema = assetProjectKindSchema
 
 const isoTimestampSchema = z.string().datetime()
 
+export const worldSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  description: z.string(),
+  tagline: z.string().optional(),
+  genre: z.string().optional(),
+  audience: z.string().optional(),
+  styleGuide: z.string().optional(),
+  canonNotes: z.string().optional(),
+  coverImageUrl: z.string().optional(),
+  createdAt: isoTimestampSchema,
+  updatedAt: isoTimestampSchema,
+})
+
 export const assetReferenceSchema = z.object({
   id: z.string(),
   kind: assetKindSchema,
@@ -44,6 +58,7 @@ export const assetReferenceSchema = z.object({
 
 export const bookSchema = z.object({
   id: z.string(),
+  worldId: z.string(),
   slug: z.string(),
   title: z.string(),
   subtitle: z.string(),
@@ -78,6 +93,7 @@ export const versionSchema = z.object({
   locked: z.boolean(),
   sourceDraftId: z.string(),
   snapshot: z.object({
+    world: worldSchema,
     book: bookSchema,
     draft: draftSchema,
     chapters: z.array(z.object({
@@ -92,6 +108,7 @@ export const versionSchema = z.object({
     pages: z.array(z.object({
       id: z.string(),
       bookId: z.string(),
+      worldId: z.string(),
       chapterId: z.string(),
       order: z.number().int(),
       title: z.string(),
@@ -106,6 +123,7 @@ export const versionSchema = z.object({
     characters: z.array(z.object({
       id: z.string(),
       bookId: z.string(),
+      worldId: z.string(),
       scope: z.enum(["book", "global"]),
       name: z.string(),
       role: z.string(),
@@ -118,6 +136,7 @@ export const versionSchema = z.object({
     settings: z.array(z.object({
       id: z.string(),
       bookId: z.string(),
+      worldId: z.string(),
       scope: z.enum(["book", "global"]),
       name: z.string(),
       description: z.string(),
@@ -143,6 +162,7 @@ export const chapterSchema = z.object({
 export const pageSchema = z.object({
   id: z.string(),
   bookId: z.string(),
+  worldId: z.string(),
   chapterId: z.string(),
   order: z.number().int(),
   title: z.string(),
@@ -158,6 +178,7 @@ export const pageSchema = z.object({
 export const characterSchema = z.object({
   id: z.string(),
   bookId: z.string(),
+  worldId: z.string(),
   scope: z.enum(["book", "global"]),
   name: z.string(),
   role: z.string(),
@@ -171,6 +192,7 @@ export const characterSchema = z.object({
 export const settingSchema = z.object({
   id: z.string(),
   bookId: z.string(),
+  worldId: z.string(),
   scope: z.enum(["book", "global"]),
   name: z.string(),
   description: z.string(),
@@ -203,6 +225,7 @@ export const generationJobSchema = z.object({
 })
 
 export const workspaceSchema = z.object({
+  worlds: z.array(worldSchema),
   books: z.array(bookSchema),
   drafts: z.array(draftSchema),
   versions: z.array(versionSchema),
@@ -226,6 +249,7 @@ export type Setting = z.infer<typeof settingSchema>
 export type Illustration = z.infer<typeof illustrationSchema>
 export type GenerationJob = z.infer<typeof generationJobSchema>
 export type Workspace = z.infer<typeof workspaceSchema>
+export type World = z.infer<typeof worldSchema>
 export type BookStatus = z.infer<typeof bookStatusSchema>
 export type GenerationStep = z.infer<typeof generationStepSchema>
 export type ReadingLevel = z.infer<typeof readingLevelSchema>
@@ -234,6 +258,7 @@ export type AssetProjectRecord = z.infer<typeof assetProjectSchema>
 export type AssetProjectVersionRecord = z.infer<typeof assetProjectVersionSchema>
 
 export type BookSnapshot = {
+  world: World
   book: Book
   draft: Draft
   chapters: Chapter[]
@@ -246,6 +271,8 @@ export type BookWorkspace = Workspace & {
   selectedBookId: string
   selectedBook?: Book
   selectedDraft?: Draft
+  selectedWorldId: string
+  selectedWorld?: World
 }
 
 export const defaultExportFormats: Draft["exportFormats"] = ["web", "pdf"]

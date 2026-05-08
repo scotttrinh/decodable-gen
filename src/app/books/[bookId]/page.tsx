@@ -6,10 +6,10 @@ import { ensureSeededWorkspace, getWorkspaceView } from "@/lib/store"
 export default async function BookEditorPage({
   params,
 }: {
-  params: { bookId: string }
+  params: Promise<{ bookId: string }>
 }) {
   ensureSeededWorkspace()
-  const { bookId } = params
+  const { bookId } = await params
   const workspace = getWorkspaceView(bookId)
   if (!workspace.selectedBook || workspace.selectedBook.id !== bookId) notFound()
 

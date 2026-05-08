@@ -2,6 +2,7 @@
 /* eslint-disable react-hooks/set-state-in-effect */
 
 import * as React from "react"
+import Link from "next/link"
 import { useRouter } from "next/navigation"
 import {
   ArrowRightIcon,
@@ -45,7 +46,8 @@ import { toast } from "sonner"
 
 type AssetStudioProps = {
   workspace: BookWorkspace
-  selectedBookId: string
+  selectedBookId?: string
+  selectedWorldId?: string
 }
 
 type AssetFormState = {
@@ -84,12 +86,19 @@ function buildFormState(project?: BookWorkspace["assetProjects"][number]): Asset
   }
 }
 
-export function AssetStudio({ workspace, selectedBookId }: AssetStudioProps) {
+export function AssetStudio({ workspace, selectedBookId, selectedWorldId }: AssetStudioProps) {
   const router = useRouter()
-  const selectedBook = workspace.books.find((book) => book.id === selectedBookId) ?? workspace.selectedBook
-  const bookProjects = selectedBook ? workspace.assetProjects.filter((project) => project.bookId === selectedBook.id) : []
-  const [selectedProjectId, setSelectedProjectId] = React.useState(bookProjects[0]?.id ?? "")
-  const selectedProject = bookProjects.find((project) => project.id === selectedProjectId) ?? bookProjects[0]
+  const selectedBookById = selectedBookId ? workspace.books.find((book) => book.id === selectedBookId) : undefined
+  const selectedWorld =
+    (selectedWorldId ? workspace.worlds.find((world) => world.id === selectedWorldId) : undefined) ??
+    (selectedBookById ? workspace.worlds.find((world) => world.id === selectedBookById.worldId) : undefined) ??
+    workspace.selectedWorld ??
+    workspace.worlds[0]
+  const selectedBook =
+    selectedBookById ?? (selectedWorld ? workspace.books.find((book) => book.worldId === selectedWorld.id) : undefined)
+  const worldProjects = selectedWorld ? workspace.assetProjects.filter((project) => project.worldId === selectedWorld.id) : []
+  const [selectedProjectId, setSelectedProjectId] = React.useState(worldProjects[0]?.id ?? "")
+  const selectedProject = worldProjects.find((project) => project.id === selectedProjectId) ?? worldProjects[0]
   const selectedProjectVersions = selectedProject
     ? workspace.assetProjectVersions.filter((version) => version.assetProjectId === selectedProject.id)
     : []
@@ -103,7 +112,7 @@ export function AssetStudio({ workspace, selectedBookId }: AssetStudioProps) {
   const [formState, setFormState] = React.useState(() => buildFormState(selectedProject))
 
   React.useEffect(() => {
-    const nextProject = bookProjects.find((project) => project.id === selectedProjectId) ?? bookProjects[0]
+    const nextProject = worldProjects.find((project) => project.id === selectedProjectId) ?? worldProjects[0]
     if (!nextProject) return
     if (nextProject.id !== selectedProjectId) {
       setSelectedProjectId(nextProject.id)
@@ -111,7 +120,7 @@ export function AssetStudio({ workspace, selectedBookId }: AssetStudioProps) {
     setFormState(buildFormState(nextProject))
     setPromptLinked(true)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedBook?.id, bookProjects.length, selectedProjectId])
+  }, [selectedWorld?.id, worldProjects.length, selectedProjectId])
 
   const composedPrompt = composeAssetPrompt({
     name: formState.name,
@@ -127,14 +136,15 @@ export function AssetStudio({ workspace, selectedBookId }: AssetStudioProps) {
     setFormState((state) => (state.prompt === composedPrompt ? state : { ...state, prompt: composedPrompt }))
   }, [composedPrompt, promptLinked])
 
-  if (!selectedBook) {
+  const selectedWorldBook =
+    selectedBook ?? (selectedWorld ? workspace.books.find((book) => book.worldId === selectedWorld.id) : undefined)
+
+  if (!selectedWorld) {
     return (
       <section className="rounded-3xl border bg-card p-6 shadow-sm">
-        <p className="text-xs uppercase tracking-[0.24em] text-muted-foreground">Reference Sheets</p>
-        <h2 className="mt-2 text-2xl font-semibold">Pick a book to seed asset projects</h2>
-        <p className="mt-2 text-sm text-muted-foreground">
-          Asset sheets are scoped to a book so the character and setting images stay aligned with the story model.
-        </p>
+        <p className="text-xs uppercase tracking-[0.24em] text-muted-foreground">World Assets</p>
+        <h2 className="mt-2 text-2xl font-semibold">Pick a world to open the catalog</h2>
+        <p className="mt-2 text-sm text-muted-foreground">Asset sheets are scoped to a world so the reusable character and setting canon stays consistent across books.</p>
       </section>
     )
   }
@@ -144,13 +154,17 @@ export function AssetStudio({ workspace, selectedBookId }: AssetStudioProps) {
 
   const linkedEntity =
     formState.kind === "character"
-      ? workspace.characters.find(
+      ? workspace.characters.find((character) => character.id === selectedProject?.assetId) ??
+        workspace.characters.find(
           (character) =>
-            character.bookId === selectedBook.id && character.name.trim().toLowerCase() === formState.name.trim().toLowerCase(),
+            character.worldId === selectedWorld?.id &&
+            character.name.trim().toLowerCase() === formState.name.trim().toLowerCase(),
         )
-      : workspace.settings.find(
+      : workspace.settings.find((setting) => setting.id === selectedProject?.assetId) ??
+        workspace.settings.find(
           (setting) =>
-            setting.bookId === selectedBook.id && setting.name.trim().toLowerCase() === formState.name.trim().toLowerCase(),
+            setting.worldId === selectedWorld?.id &&
+            setting.name.trim().toLowerCase() === formState.name.trim().toLowerCase(),
         )
 
   const linkedImageUrl = linkedEntity?.referenceImageUrl
@@ -158,8 +172,13 @@ export function AssetStudio({ workspace, selectedBookId }: AssetStudioProps) {
 
   const handleCreate = (kind: AssetProjectKind) => {
     startTransition(async () => {
+      if (!selectedWorldBook) {
+        toast.error("Create a book in this world before adding sheets")
+        return
+      }
       const project = await createAssetProjectAction({
-        bookId: selectedBook.id,
+        bookId: selectedWorldBook.id,
+        worldId: selectedWorld.id,
         kind,
         description: "",
       })
@@ -238,13 +257,13 @@ export function AssetStudio({ workspace, selectedBookId }: AssetStudioProps) {
           <div className="flex items-center justify-between gap-2">
             <div>
               <p className="text-xs uppercase tracking-[0.24em] text-muted-foreground">Asset Library</p>
-              <h2 className="text-lg font-semibold">{bookProjects.length} Sheets</h2>
+              <h2 className="text-lg font-semibold">{worldProjects.length} Sheets</h2>
             </div>
             <ImageIcon className="size-5 text-muted-foreground" aria-hidden="true" />
           </div>
           <Separator className="my-4" />
           <div className="space-y-2">
-            {bookProjects.map((project) => (
+            {worldProjects.map((project) => (
               <button
                 key={project.id}
                 type="button"
@@ -273,26 +292,26 @@ export function AssetStudio({ workspace, selectedBookId }: AssetStudioProps) {
             <PlusIcon className="size-4 text-primary" aria-hidden="true" />
           </div>
           <div className="mt-3 grid gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              className="justify-start rounded-xl"
-              onClick={() => handleCreate("character")}
-              disabled={isPending}
-            >
-              <PlusIcon className="size-4" aria-hidden="true" />
-              New Character
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              className="justify-start rounded-xl"
-              onClick={() => handleCreate("setting")}
-              disabled={isPending}
-            >
-              <PlusIcon className="size-4" aria-hidden="true" />
-              New Setting
-            </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                className="justify-start rounded-xl"
+                onClick={() => handleCreate("character")}
+                disabled={isPending || !selectedWorldBook}
+              >
+                <PlusIcon className="size-4" aria-hidden="true" />
+                New Character
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                className="justify-start rounded-xl"
+                onClick={() => handleCreate("setting")}
+                disabled={isPending || !selectedWorldBook}
+              >
+                <PlusIcon className="size-4" aria-hidden="true" />
+                New Setting
+              </Button>
           </div>
         </section>
       </aside>
@@ -303,7 +322,16 @@ export function AssetStudio({ workspace, selectedBookId }: AssetStudioProps) {
             <div className="space-y-2">
               <div className="flex items-center gap-2">
                 <Badge className="rounded-md capitalize">{formState.kind}</Badge>
-                <Badge variant="outline" className="rounded-md">{selectedBook.title}</Badge>
+                {selectedWorld ? (
+                  <Link href={`/worlds/${selectedWorld.id}`} className="inline-flex rounded-md focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+                    <Badge variant="outline" className="rounded-md">{selectedWorld.name}</Badge>
+                  </Link>
+                ) : null}
+                {selectedWorldBook ? (
+                  <Link href={`/books/${selectedWorldBook.id}`} className="inline-flex rounded-md focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+                    <Badge variant="outline" className="rounded-md">{selectedWorldBook.title}</Badge>
+                  </Link>
+                ) : null}
                 {isLinked ? (
                   <Badge variant="secondary" className="rounded-md">Linked</Badge>
                 ) : (
@@ -340,7 +368,7 @@ export function AssetStudio({ workspace, selectedBookId }: AssetStudioProps) {
               </Button>
               <Button variant="default" size="sm" className="rounded-xl" onClick={linkProjectImage} disabled={isPending || !previewImageUrl}>
                 <ArrowRightIcon className="size-4" aria-hidden="true" />
-                Link Image
+                Apply Image
               </Button>
             </div>
           </div>

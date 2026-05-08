@@ -91,6 +91,8 @@ export const assetProjectOutputSchema = z.union([
 export const assetProjectSchema = z.object({
   id: z.string(),
   bookId: z.string(),
+  worldId: z.string(),
+  assetId: z.string().optional(),
   kind: assetProjectKindSchema,
   status: assetProjectStatusSchema.default("draft"),
   name: z.string(),
@@ -109,6 +111,7 @@ export const assetProjectVersionSchema = z.object({
   id: z.string(),
   assetProjectId: z.string(),
   bookId: z.string(),
+  worldId: z.string(),
   kind: assetProjectKindSchema,
   label: z.string(),
   locked: z.boolean(),
@@ -312,6 +315,8 @@ export function composeAssetPrompt(project: Pick<
 
 export function createAssetProject(input: {
   bookId: string
+  worldId: string
+  assetId?: string
   kind: AssetProjectKind
   description?: string
   name?: string
@@ -324,6 +329,8 @@ export function createAssetProject(input: {
   const project: AssetProject = {
     id: `asset-project-${crypto.randomUUID()}`,
     bookId: input.bookId,
+    worldId: input.worldId,
+    assetId: input.assetId,
     kind: input.kind,
     status: "draft",
     name: input.name?.trim() || getAssetProjectDisplayName(input.kind, description),

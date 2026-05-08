@@ -25,13 +25,13 @@ function extensionForMediaType(mediaType: string) {
 }
 
 export function buildGeneratedAssetRelativePath(input: {
-  bookId: string
+  worldId: string
   kind: string
   projectId: string
   mediaType: string
 }) {
   const fileName = `${crypto.randomUUID()}.${extensionForMediaType(input.mediaType)}`
-  return join(input.bookId, input.kind, input.projectId, fileName)
+  return join(input.worldId, input.kind, input.projectId, fileName)
 }
 
 export function buildGeneratedAssetUrl(relativePath: string) {
@@ -39,7 +39,7 @@ export function buildGeneratedAssetUrl(relativePath: string) {
 }
 
 export function saveGeneratedAssetFile(input: {
-  bookId: string
+  worldId: string
   kind: string
   projectId: string
   mediaType: string

@@ -7,6 +7,7 @@ function page(order: number): Page {
   return {
     id: `page-${order}`,
     bookId: "book-1",
+    worldId: "world-1",
     chapterId: "chapter-1",
     order,
     title: `Page ${order}`,
@@ -35,4 +36,3 @@ describe("getBookletPageOrder", () => {
     expect(spreads[1].right.isBlank).toBe(true)
   })
 })
-

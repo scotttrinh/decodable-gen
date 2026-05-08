@@ -21,7 +21,7 @@ export function BookLibrary({ workspace }: BookLibraryProps) {
 
   const createBook = () => {
     startTransition(async () => {
-      const book = await createBookAction({})
+      const book = await createBookAction({ worldId: workspace.worlds[0]?.id })
       toast.success("Book created")
       router.push(`/books/${book.id}`)
       router.refresh()
@@ -42,8 +42,8 @@ export function BookLibrary({ workspace }: BookLibraryProps) {
                 Create, publish, and revise decodable books from one working draft.
               </h1>
               <p className="max-w-2xl text-sm text-muted-foreground sm:text-base">
-                Use the book workspace for story structure, page editing, and release versions. Published books stay
-                traceable while new edits remain in the draft copy.
+                Use the book workspace for story structure, page editing, and release versions. Each book belongs to a
+                world, so its pages can reuse the same shared canon without manual asset relinking.
               </p>
             </div>
             <div className="flex flex-wrap gap-2">
@@ -52,11 +52,11 @@ export function BookLibrary({ workspace }: BookLibraryProps) {
                 New Book
               </Button>
               <Link
-                href="/assets"
+                href="/worlds"
                 className="inline-flex h-8 items-center gap-2 rounded-xl border border-border bg-background px-3 text-sm font-medium transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
               >
                 <Layers3Icon className="size-4" aria-hidden="true" />
-                Open Assets
+                Worlds
               </Link>
             </div>
           </div>
@@ -77,44 +77,61 @@ export function BookLibrary({ workspace }: BookLibraryProps) {
       </section>
 
       <section className="mt-6 grid gap-4 lg:grid-cols-2">
-        {workspace.books.map((book) => (
-          <article key={book.id} className="rounded-3xl border bg-card p-5 shadow-sm">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div className="min-w-0 space-y-2">
-                <div className="flex flex-wrap items-center gap-2">
-                  <Badge variant={book.status === "published" ? "default" : "secondary"} className="rounded-md capitalize">
-                    {book.status}
-                  </Badge>
-                  <Badge variant="outline" className="rounded-md">
-                    {book.readingLevel}
-                  </Badge>
-                </div>
-                <h2 className="text-2xl font-semibold tracking-tight">{book.title}</h2>
-                <p className="text-sm text-muted-foreground">{book.subtitle}</p>
-                <p className="text-sm text-muted-foreground">{book.summary}</p>
-              </div>
-              <div className="rounded-2xl border bg-background px-3 py-2 text-right text-sm">
-                <p className="font-medium">{book.targetPageCount} pages</p>
-                <p className="text-muted-foreground">Updated {new Date(book.updatedAt).toLocaleDateString()}</p>
-              </div>
-            </div>
+        {workspace.books.map((book) => {
+          const world = workspace.worlds.find((entry) => entry.id === book.worldId)
 
-            <div className="mt-4 flex flex-wrap gap-2">
-              <Link
-                href={`/books/${book.id}`}
-                className="inline-flex h-8 items-center gap-2 rounded-xl border border-transparent bg-primary px-3 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
-              >
-                Edit Book
-              </Link>
-              <Link
-                href={`/assets?book=${book.id}`}
-                className="inline-flex h-8 items-center gap-2 rounded-xl border border-border bg-background px-3 text-sm font-medium transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
-              >
-                Assets
-              </Link>
-            </div>
-          </article>
-        ))}
+          return (
+            <article key={book.id} className="rounded-3xl border bg-card p-5 shadow-sm">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="min-w-0 space-y-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Badge variant={book.status === "published" ? "default" : "secondary"} className="rounded-md capitalize">
+                      {book.status}
+                    </Badge>
+                    <Badge variant="outline" className="rounded-md">
+                      {book.readingLevel}
+                    </Badge>
+                    <Badge variant="outline" className="rounded-md">
+                      {world?.name ?? "World"}
+                    </Badge>
+                  </div>
+                  <h2 className="text-2xl font-semibold tracking-tight">{book.title}</h2>
+                  <p className="text-sm text-muted-foreground">{book.subtitle}</p>
+                  <p className="text-sm text-muted-foreground">{book.summary}</p>
+                </div>
+                <div className="rounded-2xl border bg-background px-3 py-2 text-right text-sm">
+                  <p className="font-medium">{book.targetPageCount} pages</p>
+                  <p className="text-muted-foreground">Updated {new Date(book.updatedAt).toLocaleDateString()}</p>
+                </div>
+              </div>
+
+              <div className="mt-4 flex flex-wrap gap-2">
+                <Link
+                  href={`/books/${book.id}`}
+                  className="inline-flex h-8 items-center gap-2 rounded-xl border border-transparent bg-primary px-3 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+                >
+                  Edit Book
+                </Link>
+                {world ? (
+                  <Link
+                    href={`/worlds/${world.id}`}
+                    className="inline-flex h-8 items-center gap-2 rounded-xl border border-border bg-background px-3 text-sm font-medium transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+                  >
+                    World Home
+                  </Link>
+                ) : null}
+                {world ? (
+                  <Link
+                    href={`/worlds/${world.id}/assets`}
+                    className="inline-flex h-8 items-center gap-2 rounded-xl border border-border bg-background px-3 text-sm font-medium transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+                  >
+                    World Assets
+                  </Link>
+                ) : null}
+              </div>
+            </article>
+          )
+        })}
       </section>
     </main>
   )

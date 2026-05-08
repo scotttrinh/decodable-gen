@@ -30,12 +30,15 @@ import {
   type Illustration,
   type Page,
   type Setting,
+  type World,
   type Version,
   type Workspace,
+  worldSchema,
   versionSchema,
 } from "@/lib/book-types"
 
 type EntityType =
+  | "world"
   | "book"
   | "draft"
   | "version"
@@ -63,6 +66,7 @@ type StoreIndex = {
 }
 
 const entityTypes: EntityType[] = [
+  "world",
   "book",
   "draft",
   "version",
@@ -140,6 +144,42 @@ function appendRecord(record: JsonlRecord) {
   writeIndex(index)
 }
 
+function getPrimaryWorldId(workspace: Pick<Workspace, "worlds">) {
+  return workspace.worlds[0]?.id ?? "world-default"
+}
+
+function buildWorldIdFromName(name: string) {
+  return `world-${makeSlug(name).slice(0, 32)}-${crypto.randomUUID().slice(0, 8)}`
+}
+
+function resolveAssetIdFromProject(
+  workspace: Workspace,
+  project: Pick<AssetProject, "worldId" | "kind" | "name">,
+) {
+  const normalizedName = project.name.trim().toLowerCase()
+  if (!normalizedName) return undefined
+  if (project.kind === "character") {
+    return workspace.characters.find(
+      (entry) => entry.worldId === project.worldId && entry.name.trim().toLowerCase() === normalizedName,
+    )?.id
+  }
+  return workspace.settings.find(
+    (entry) => entry.worldId === project.worldId && entry.name.trim().toLowerCase() === normalizedName,
+  )?.id
+}
+
+function inferLegacyWorldId(records: JsonlRecord[]) {
+  const worldIdFromPayload = records.find((record) => {
+    if (record.entityType !== "book" && record.entityType !== "page" && record.entityType !== "character" && record.entityType !== "setting" && record.entityType !== "assetProject" && record.entityType !== "assetProjectVersion") {
+      return false
+    }
+    return typeof (record.payload as Record<string, unknown> | undefined)?.worldId === "string"
+  })
+  return typeof (worldIdFromPayload?.payload as Record<string, unknown> | undefined)?.worldId === "string"
+    ? String((worldIdFromPayload?.payload as Record<string, unknown>).worldId)
+    : "world-default"
+}
+
 function getNow() {
   return new Date().toISOString()
 }
@@ -193,10 +233,113 @@ function collect<T>(
     .map((record) => safeParse(record.payload, schema))
 }
 
+function migrateBookPayload(payload: unknown, worldId: string) {
+  const raw = (payload ?? {}) as Record<string, unknown>
+  return bookSchema.parse({
+    ...raw,
+    worldId: typeof raw.worldId === "string" ? raw.worldId : worldId,
+  })
+}
+
+function migratePagePayload(payload: unknown, worldId: string) {
+  const raw = (payload ?? {}) as Record<string, unknown>
+  return pageSchema.parse({
+    ...raw,
+    worldId: typeof raw.worldId === "string" ? raw.worldId : worldId,
+  })
+}
+
+function migrateCharacterPayload(payload: unknown, worldId: string) {
+  const raw = (payload ?? {}) as Record<string, unknown>
+  return characterSchema.parse({
+    ...raw,
+    worldId: typeof raw.worldId === "string" ? raw.worldId : worldId,
+  })
+}
+
+function migrateSettingPayload(payload: unknown, worldId: string) {
+  const raw = (payload ?? {}) as Record<string, unknown>
+  return settingSchema.parse({
+    ...raw,
+    worldId: typeof raw.worldId === "string" ? raw.worldId : worldId,
+  })
+}
+
+function migrateAssetProjectPayload(payload: unknown, worldId: string) {
+  const raw = (payload ?? {}) as Record<string, unknown>
+  return assetProjectSchema.parse({
+    ...raw,
+    worldId: typeof raw.worldId === "string" ? raw.worldId : worldId,
+  })
+}
+
+function migrateAssetProjectVersionPayload(payload: unknown, worldId: string) {
+  const raw = (payload ?? {}) as Record<string, unknown>
+  const snapshot = (raw.snapshot ?? {}) as Record<string, unknown>
+  const project = (snapshot.project ?? {}) as Record<string, unknown>
+  return assetProjectVersionSchema.parse({
+    ...raw,
+    worldId: typeof raw.worldId === "string" ? raw.worldId : worldId,
+    snapshot: {
+      project: {
+        ...project,
+        worldId: typeof project.worldId === "string" ? project.worldId : worldId,
+      },
+    },
+  })
+}
+
+function migrateVersionPayload(payload: unknown, worldId: string) {
+  const raw = (payload ?? {}) as Record<string, unknown>
+  const snapshot = (raw.snapshot ?? {}) as Record<string, unknown>
+  const book = (snapshot.book ?? {}) as Record<string, unknown>
+  const draft = snapshot.draft ?? {}
+  const chapters = Array.isArray(snapshot.chapters) ? snapshot.chapters : []
+  const pages = Array.isArray(snapshot.pages) ? snapshot.pages : []
+  const characters = Array.isArray(snapshot.characters) ? snapshot.characters : []
+  const settings = Array.isArray(snapshot.settings) ? snapshot.settings : []
+  const versionWorldId = typeof book.worldId === "string"
+    ? book.worldId
+    : typeof raw.worldId === "string"
+      ? raw.worldId
+      : worldId
+
+  return versionSchema.parse({
+    ...raw,
+    snapshot: {
+      world: {
+        id: versionWorldId,
+        name: typeof snapshot.world === "object" && snapshot.world && "name" in snapshot.world
+          ? String((snapshot.world as Record<string, unknown>).name ?? "World")
+          : "World",
+        description: typeof snapshot.world === "object" && snapshot.world && "description" in snapshot.world
+          ? String((snapshot.world as Record<string, unknown>).description ?? "")
+          : "",
+        createdAt: typeof snapshot.world === "object" && snapshot.world && "createdAt" in snapshot.world
+          ? String((snapshot.world as Record<string, unknown>).createdAt ?? new Date().toISOString())
+          : new Date().toISOString(),
+        updatedAt: typeof snapshot.world === "object" && snapshot.world && "updatedAt" in snapshot.world
+          ? String((snapshot.world as Record<string, unknown>).updatedAt ?? new Date().toISOString())
+          : new Date().toISOString(),
+      },
+      book: bookSchema.parse({
+        ...book,
+        worldId: versionWorldId,
+      }),
+      draft,
+      chapters,
+      pages: pages.map((page) => migratePagePayload(page, versionWorldId)),
+      characters: characters.map((character) => migrateCharacterPayload(character, versionWorldId)),
+      settings: settings.map((setting) => migrateSettingPayload(setting, versionWorldId)),
+    },
+  })
+}
+
 function seedWorkspace() {
   if (existsSync(RECORDS_PATH)) return
 
   const now = getNow()
+  const worldId = "world-little-lantern"
   const bookId = "book-little-lantern"
   const draftId = "draft-little-lantern"
   const chapterOneId = "chapter-bright-cave"
@@ -205,6 +348,7 @@ function seedWorkspace() {
     {
       id: "page-1",
       bookId,
+      worldId,
       chapterId: chapterOneId,
       order: 1,
       title: "A Lantern in the Dark",
@@ -219,6 +363,7 @@ function seedWorkspace() {
     {
       id: "page-2",
       bookId,
+      worldId,
       chapterId: chapterOneId,
       order: 2,
       title: "Fox and Feather",
@@ -233,6 +378,7 @@ function seedWorkspace() {
     {
       id: "page-3",
       bookId,
+      worldId,
       chapterId: chapterOneId,
       order: 3,
       title: "The Warmest Word",
@@ -247,6 +393,7 @@ function seedWorkspace() {
     {
       id: "page-4",
       bookId,
+      worldId,
       chapterId: chapterTwoId,
       order: 4,
       title: "Window Rain",
@@ -261,6 +408,7 @@ function seedWorkspace() {
     {
       id: "page-5",
       bookId,
+      worldId,
       chapterId: chapterTwoId,
       order: 5,
       title: "A Pocket Parade",
@@ -275,6 +423,7 @@ function seedWorkspace() {
     {
       id: "page-6",
       bookId,
+      worldId,
       chapterId: chapterTwoId,
       order: 6,
       title: "The Last Glow",
@@ -292,7 +441,8 @@ function seedWorkspace() {
     {
       id: "character-milo",
       bookId,
-      scope: "book",
+      worldId,
+      scope: "global",
       name: "Milo",
       role: "Curious lead",
       description: "A young child who learns to trust small acts of kindness.",
@@ -303,7 +453,8 @@ function seedWorkspace() {
     {
       id: "character-fox",
       bookId,
-      scope: "book",
+      worldId,
+      scope: "global",
       name: "Fox",
       role: "Guiding friend",
       description: "A fox with calm eyes and a feather scarf who helps Milo through dark places.",
@@ -314,7 +465,8 @@ function seedWorkspace() {
     {
       id: "character-cat",
       bookId,
-      scope: "book",
+      worldId,
+      scope: "global",
       name: "Cat",
       role: "Quiet companion",
       description: "A sleepy cat who warms up to the lantern light.",
@@ -328,7 +480,8 @@ function seedWorkspace() {
     {
       id: "setting-cave",
       bookId,
-      scope: "book",
+      worldId,
+      scope: "global",
       name: "Blue Cave",
       description: "A stone tunnel with sparkling dust and gentle echoes.",
       sensoryNotes: "Cool blues, faint water drip, starry mineral sparkles.",
@@ -337,7 +490,8 @@ function seedWorkspace() {
     {
       id: "setting-garden",
       bookId,
-      scope: "book",
+      worldId,
+      scope: "global",
       name: "Roof Garden",
       description: "A garden growing across rooftops with ropes, moss, and paper stars.",
       sensoryNotes: "Fresh green, late sun, soft wind, climbing vines.",
@@ -346,7 +500,8 @@ function seedWorkspace() {
     {
       id: "setting-room",
       bookId,
-      scope: "book",
+      worldId,
+      scope: "global",
       name: "Bedroom",
       description: "A cozy room with a window, cushions, and a low bed.",
       sensoryNotes: "Rain against glass, amber lamp light, blankets, sleepiness.",
@@ -397,6 +552,7 @@ function seedWorkspace() {
 
   const book: Book = {
     id: bookId,
+    worldId,
     slug: "little-lantern",
     title: "Little Lantern",
     subtitle: "A short decodable book about kind words and glowing light",
@@ -413,9 +569,24 @@ function seedWorkspace() {
     updatedAt: now,
   }
 
+  const world = {
+    id: worldId,
+    name: "Little Lantern",
+    description: "A gentle world for the seeded decodable story and its reusable canon.",
+    tagline: "A warm, reusable canon for early readers.",
+    genre: "Decodable picture books",
+    audience: "Pre-reader & level-1 readers",
+    styleGuide: "Soft gouache, clear silhouettes, and cozy print-friendly composition.",
+    canonNotes: "Keep Milo, Fox, and Cat visually consistent across every scene.",
+    createdAt: now,
+    updatedAt: now,
+  } satisfies World
+
   const assetProjects = [
     createAssetProject({
       bookId,
+      worldId,
+      assetId: "character-milo",
       kind: "character",
       name: "Milo",
       description: "A young child who learns to trust small acts of kindness.",
@@ -423,6 +594,8 @@ function seedWorkspace() {
     }),
     createAssetProject({
       bookId,
+      worldId,
+      assetId: "character-fox",
       kind: "character",
       name: "Fox",
       description: "A fox with calm eyes and a feather scarf who helps Milo through dark places.",
@@ -430,6 +603,8 @@ function seedWorkspace() {
     }),
     createAssetProject({
       bookId,
+      worldId,
+      assetId: "character-cat",
       kind: "character",
       name: "Cat",
       description: "A sleepy cat who warms up to the lantern light.",
@@ -437,6 +612,8 @@ function seedWorkspace() {
     }),
     createAssetProject({
       bookId,
+      worldId,
+      assetId: "setting-cave",
       kind: "setting",
       name: "Blue Cave",
       description: "A stone tunnel with sparkling dust and gentle echoes.",
@@ -444,6 +621,8 @@ function seedWorkspace() {
     }),
     createAssetProject({
       bookId,
+      worldId,
+      assetId: "setting-garden",
       kind: "setting",
       name: "Roof Garden",
       description: "A garden growing across rooftops with ropes, moss, and paper stars.",
@@ -451,6 +630,8 @@ function seedWorkspace() {
     }),
     createAssetProject({
       bookId,
+      worldId,
+      assetId: "setting-room",
       kind: "setting",
       name: "Bedroom",
       description: "A cozy room with a window, cushions, and a low bed.",
@@ -465,6 +646,7 @@ function seedWorkspace() {
     locked: false,
     sourceDraftId: draftId,
     snapshot: {
+      world,
       book,
       draft,
       chapters,
@@ -476,6 +658,13 @@ function seedWorkspace() {
     updatedAt: now,
   }
 
+  appendRecord({
+    entityType: "world",
+    entityId: world.id,
+    revision: 1,
+    timestamp: now,
+    payload: world,
+  })
   appendRecord({
     entityType: "book",
     entityId: book.id,
@@ -554,17 +743,46 @@ export function ensureSeededWorkspace() {
 export function readWorkspace(): Workspace {
   ensureSeededWorkspace()
   const records = readRecords()
+  const latest = latestMap(records)
+  const worlds = collect(records, "world", worldSchema)
+  const defaultWorldId = worlds[0]?.id ?? inferLegacyWorldId(records)
 
   return {
-    books: collect(records, "book", bookSchema),
+    worlds:
+      worlds.length > 0
+        ? worlds
+        : [
+            {
+              id: defaultWorldId,
+              name: "World",
+              description: "",
+              createdAt: getNow(),
+              updatedAt: getNow(),
+            },
+          ],
+    books: [...latest.values()]
+      .filter((record) => record.entityType === "book")
+      .map((record) => migrateBookPayload(record.payload, defaultWorldId)),
     drafts: collect(records, "draft", draftSchema),
-    versions: collect(records, "version", versionSchema),
-    assetProjects: collect(records, "assetProject", assetProjectSchema),
-    assetProjectVersions: collect(records, "assetProjectVersion", assetProjectVersionSchema),
+    versions: [...latest.values()]
+      .filter((record) => record.entityType === "version")
+      .map((record) => migrateVersionPayload(record.payload, defaultWorldId)),
+    assetProjects: [...latest.values()]
+      .filter((record) => record.entityType === "assetProject")
+      .map((record) => migrateAssetProjectPayload(record.payload, defaultWorldId)),
+    assetProjectVersions: [...latest.values()]
+      .filter((record) => record.entityType === "assetProjectVersion")
+      .map((record) => migrateAssetProjectVersionPayload(record.payload, defaultWorldId)),
     chapters: collect(records, "chapter", chapterSchema),
-    pages: collect(records, "page", pageSchema),
-    characters: collect(records, "character", characterSchema),
-    settings: collect(records, "setting", settingSchema),
+    pages: [...latest.values()]
+      .filter((record) => record.entityType === "page")
+      .map((record) => migratePagePayload(record.payload, defaultWorldId)),
+    characters: [...latest.values()]
+      .filter((record) => record.entityType === "character")
+      .map((record) => migrateCharacterPayload(record.payload, defaultWorldId)),
+    settings: [...latest.values()]
+      .filter((record) => record.entityType === "setting")
+      .map((record) => migrateSettingPayload(record.payload, defaultWorldId)),
     illustrations: collect(records, "illustration", illustrationSchema),
     generationJobs: collect(records, "generationJob", generationJobSchema),
   }
@@ -593,6 +811,40 @@ export function upsertBook(book: Book) {
   return appendTypedRecord("book", book.id, book, readRecords()) as Book
 }
 
+export function upsertWorld(world: World) {
+  ensureSeededWorkspace()
+  return appendTypedRecord("world", world.id, world, readRecords()) as World
+}
+
+export function createWorld(input?: {
+  name?: string
+  description?: string
+  tagline?: string
+  genre?: string
+  audience?: string
+  styleGuide?: string
+  canonNotes?: string
+  coverImageUrl?: string
+}) {
+  ensureSeededWorkspace()
+  const now = getNow()
+  const name = input?.name?.trim() || "Untitled World"
+  const world: World = {
+    id: buildWorldIdFromName(name),
+    name,
+    description: input?.description?.trim() || "",
+    tagline: input?.tagline?.trim() || undefined,
+    genre: input?.genre?.trim() || undefined,
+    audience: input?.audience?.trim() || undefined,
+    styleGuide: input?.styleGuide?.trim() || undefined,
+    canonNotes: input?.canonNotes?.trim() || undefined,
+    coverImageUrl: input?.coverImageUrl?.trim() || undefined,
+    createdAt: now,
+    updatedAt: now,
+  }
+  return appendTypedRecord("world", world.id, world, readRecords()) as World
+}
+
 export function createBook(input?: {
   title?: string
   subtitle?: string
@@ -601,15 +853,19 @@ export function createBook(input?: {
   phonicsFocus?: string[]
   vocabularyFocus?: string[]
   targetPageCount?: number
+  worldId?: string
 }) {
   ensureSeededWorkspace()
   const now = getNow()
+  const workspace = readWorkspace()
+  const worldId = input?.worldId ?? getPrimaryWorldId(workspace)
   const title = input?.title?.trim() || "Untitled Book"
   const subtitle = input?.subtitle?.trim() || "New decodable story"
   const summary = input?.summary?.trim() || "Draft the structure, pages, and reusable assets here."
   const draftId = `draft-${crypto.randomUUID()}`
   const book: Book = {
     id: `book-${crypto.randomUUID()}`,
+    worldId,
     slug: makeSlug(title),
     title,
     subtitle,
@@ -650,6 +906,71 @@ export function createBook(input?: {
     payload: draft,
   })
   return book
+}
+
+export function createCharacter(input: {
+  worldId: string
+  bookId?: string
+  name?: string
+  role?: string
+  description?: string
+  visualNotes?: string
+  continuityNotes?: string
+  referenceImageUrl?: string
+  scope?: Character["scope"]
+}) {
+  ensureSeededWorkspace()
+  const now = getNow()
+  const character: Character = {
+    id: `character-${crypto.randomUUID()}`,
+    bookId: input.bookId ?? "",
+    worldId: input.worldId,
+    scope: input.scope ?? "global",
+    name: input.name?.trim() || "Untitled Character",
+    role: input.role?.trim() || "",
+    description: input.description?.trim() || "",
+    visualNotes: input.visualNotes?.trim() || "",
+    continuityNotes: input.continuityNotes?.trim() || "",
+    referenceImageUrl: input.referenceImageUrl?.trim() || undefined,
+    updatedAt: now,
+  }
+  return appendTypedRecord("character", character.id, character, readRecords()) as Character
+}
+
+export function createSetting(input: {
+  worldId: string
+  bookId?: string
+  name?: string
+  description?: string
+  sensoryNotes?: string
+  referenceImageUrl?: string
+  scope?: Setting["scope"]
+}) {
+  ensureSeededWorkspace()
+  const now = getNow()
+  const setting: Setting = {
+    id: `setting-${crypto.randomUUID()}`,
+    bookId: input.bookId ?? "",
+    worldId: input.worldId,
+    scope: input.scope ?? "global",
+    name: input.name?.trim() || "Untitled Setting",
+    description: input.description?.trim() || "",
+    sensoryNotes: input.sensoryNotes?.trim() || "",
+    referenceImageUrl: input.referenceImageUrl?.trim() || undefined,
+    updatedAt: now,
+  }
+  return appendTypedRecord("setting", setting.id, setting, readRecords()) as Setting
+}
+
+export function updateWorldRecord(worldId: string, patch: Partial<World>) {
+  const workspace = readWorkspace()
+  const world = workspace.worlds.find((entry) => entry.id === worldId)
+  if (!world) throw new Error(`World ${worldId} not found`)
+  return upsertWorld({
+    ...world,
+    ...patch,
+    updatedAt: getNow(),
+  })
 }
 
 export function upsertDraft(draft: Draft) {
@@ -706,6 +1027,8 @@ export function getWorkspaceView(selectedBookId?: string): BookWorkspace {
   const workspace = readWorkspace()
   const selectedBook =
     workspace.books.find((book) => book.id === selectedBookId) ?? workspace.books[0]
+  const selectedWorld =
+    workspace.worlds.find((world) => world.id === selectedBook?.worldId) ?? workspace.worlds[0]
   const selectedDraft = selectedBook
     ? workspace.drafts.find((draft) => draft.id === selectedBook.activeDraftId)
     : undefined
@@ -715,6 +1038,8 @@ export function getWorkspaceView(selectedBookId?: string): BookWorkspace {
     selectedBookId: selectedBook?.id ?? "",
     selectedBook,
     selectedDraft,
+    selectedWorldId: selectedWorld?.id ?? "",
+    selectedWorld,
   }
 }
 
@@ -723,9 +1048,12 @@ export function getBookSnapshot(bookId: string): BookSnapshot | undefined {
   const book = workspace.books.find((entry) => entry.id === bookId)
   if (!book) return undefined
   const draft = workspace.drafts.find((entry) => entry.id === book.activeDraftId)
+  const world = workspace.worlds.find((entry) => entry.id === book.worldId)
   if (!draft) return undefined
+  if (!world) return undefined
 
   return {
+    world,
     book,
     draft,
     chapters: workspace.chapters.filter((chapter) => chapter.bookId === bookId),
@@ -814,6 +1142,7 @@ export function createAssetProjectVersion(assetProjectId: string, label: string)
     id: `asset-project-version-${crypto.randomUUID()}`,
     assetProjectId,
     bookId: snapshot.project.bookId,
+    worldId: snapshot.project.worldId,
     kind: snapshot.project.kind,
     label,
     locked: false,
@@ -907,6 +1236,7 @@ export function recordGenerationJob(job: GenerationJob) {
 }
 
 export function saveBookSnapshot(snapshot: BookSnapshot) {
+  upsertWorld(snapshot.world)
   upsertBook(snapshot.book)
   upsertDraft(snapshot.draft)
   snapshot.chapters.forEach((chapter) => upsertChapter(chapter))
@@ -1020,6 +1350,13 @@ export function updateAssetProjectRecord(
     patch.styleGuide !== undefined ||
     patch.layoutSpec !== undefined ||
     patch.continuityNotes !== undefined
+
+  if (patch.assetId !== undefined) {
+    next.assetId = patch.assetId || undefined
+  }
+  if (!next.assetId) {
+    next.assetId = resolveAssetIdFromProject(workspace, next)
+  }
 
   if (typeof patch.prompt === "string") {
     next.prompt = patch.prompt

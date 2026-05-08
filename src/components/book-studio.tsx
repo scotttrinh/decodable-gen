@@ -63,17 +63,21 @@ export function BookStudio({ workspace, selectedBookId }: BookStudioProps) {
   const router = useRouter()
   const selectedBook = workspace.books.find((book) => book.id === selectedBookId) ?? workspace.selectedBook
   const selectedDraft = workspace.drafts.find((draft) => draft.id === selectedBook?.activeDraftId)
+  const selectedWorld =
+    selectedBook
+      ? workspace.worlds.find((world) => world.id === selectedBook.worldId) ?? workspace.selectedWorld
+      : workspace.selectedWorld
   const selectedPages = selectedBook
     ? getReadingOrderPages(workspace.pages.filter((page) => page.bookId === selectedBook.id))
     : []
   const selectedChapters = selectedBook
     ? workspace.chapters.filter((chapter) => chapter.bookId === selectedBook.id).sort((a, b) => a.order - b.order)
     : []
-  const selectedCharacters = selectedBook
-    ? workspace.characters.filter((character) => character.bookId === selectedBook.id)
+  const selectedCharacters = selectedWorld
+    ? workspace.characters.filter((character) => character.worldId === selectedWorld.id)
     : []
-  const selectedSettings = selectedBook
-    ? workspace.settings.filter((setting) => setting.bookId === selectedBook.id)
+  const selectedSettings = selectedWorld
+    ? workspace.settings.filter((setting) => setting.worldId === selectedWorld.id)
     : []
   const selectedVersions = selectedBook ? activeVersions(workspace.versions, selectedBook.id) : []
   const selectedJobs = selectedBook
@@ -148,6 +152,8 @@ export function BookStudio({ workspace, selectedBookId }: BookStudioProps) {
         illustrationPrompt: page.illustrationPrompt,
         phonics: page.phonics.join(", "),
         vocabulary: page.vocabulary.join(", "),
+        characterIds: page.characterIds,
+        settingIds: page.settingIds,
       })
       toast.success("Page saved")
       router.refresh()
@@ -224,11 +230,18 @@ export function BookStudio({ workspace, selectedBookId }: BookStudioProps) {
       <main className="space-y-4">
         <section className="rounded-3xl border bg-card p-4 shadow-sm">
           <div className="flex flex-wrap items-start justify-between gap-4">
-            <div className="space-y-2">
-              <div className="flex items-center gap-2">
-                <Badge className="rounded-md">{selectedBook.readingLevel}</Badge>
-                <Badge variant="outline" className="rounded-md">{selectedBook.targetPageCount} pages</Badge>
-              </div>
+	            <div className="space-y-2">
+	              <div className="flex items-center gap-2">
+	                <Badge className="rounded-md">{selectedBook.readingLevel}</Badge>
+	                <Badge variant="outline" className="rounded-md">{selectedBook.targetPageCount} pages</Badge>
+	                {selectedWorld ? (
+	                  <Link href={`/worlds/${selectedWorld.id}`} className="inline-flex rounded-md focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+	                    <Badge variant="outline" className="rounded-md">{selectedWorld.name}</Badge>
+	                  </Link>
+	                ) : (
+	                  <Badge variant="outline" className="rounded-md">World</Badge>
+	                )}
+	              </div>
               <h2 className="text-2xl font-semibold tracking-tight">{selectedBook.title}</h2>
               <p className="max-w-3xl text-sm text-muted-foreground">{selectedBook.summary}</p>
             </div>
@@ -401,10 +414,11 @@ export function BookStudio({ workspace, selectedBookId }: BookStudioProps) {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {selectedPages.map((page) => {
-                      const chapter = selectedChapters.find((entry) => entry.id === page.chapterId)
-                      return (
-                        <TableRow key={page.id}>
+	                    {selectedPages.map((page) => {
+	                      const chapter = selectedChapters.find((entry) => entry.id === page.chapterId)
+	                      const editablePage = pageEditor?.id === page.id ? pageEditor : page
+	                      return (
+	                        <TableRow key={page.id}>
                           <TableCell className="align-top">
                             <div className="font-medium">{page.title}</div>
                             <div className="text-xs text-muted-foreground">Page {page.order}</div>
@@ -417,71 +431,133 @@ export function BookStudio({ workspace, selectedBookId }: BookStudioProps) {
                             <div>{page.characterIds.length} characters</div>
                             <div>{page.settingIds.length} settings</div>
                           </TableCell>
-                          <TableCell className="align-top text-right">
-                            <Dialog>
-                            <DialogTrigger
-                              className="inline-flex h-8 items-center rounded-xl border border-border bg-background px-3 text-sm font-medium transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
-                              onClick={() => {
+	                          <TableCell className="align-top text-right">
+	                            <Dialog>
+	                            <DialogTrigger
+	                              className="inline-flex h-8 items-center rounded-xl border border-border bg-background px-3 text-sm font-medium transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+	                              onClick={() => {
                                 setPageEditor(page)
                               }}
                             >
                               Edit
                             </DialogTrigger>
-                              <DialogContent className="max-w-2xl">
-                                <DialogHeader>
-                                  <DialogTitle>Edit Page {page.order}</DialogTitle>
-                                  <DialogDescription>Update the text and illustration prompt without changing the canonical order.</DialogDescription>
-                                </DialogHeader>
-                                <div className="grid gap-3">
-                                  <label className="space-y-1 text-sm">
-                                    <span className="font-medium">Title</span>
-                                    <Input
-                                      value={pageEditor?.id === page.id ? pageEditor.title : page.title}
-                                      onChange={(event) =>
-                                        setPageEditor((current) =>
-                                          current && current.id === page.id
-                                            ? { ...current, title: event.target.value }
-                                            : page,
-                                        )
-                                      }
-                                    />
-                                  </label>
-                                  <label className="space-y-1 text-sm">
-                                    <span className="font-medium">Text</span>
-                                    <Textarea
-                                      value={pageEditor?.id === page.id ? pageEditor.text : page.text}
-                                      rows={4}
-                                      onChange={(event) =>
-                                        setPageEditor((current) =>
-                                          current && current.id === page.id
-                                            ? { ...current, text: event.target.value }
-                                            : page,
-                                        )
-                                      }
-                                    />
-                                  </label>
-                                  <label className="space-y-1 text-sm">
-                                    <span className="font-medium">Illustration Prompt</span>
-                                    <Textarea
-                                      value={pageEditor?.id === page.id ? pageEditor.illustrationPrompt : page.illustrationPrompt}
-                                      rows={3}
-                                      onChange={(event) =>
-                                        setPageEditor((current) =>
-                                          current && current.id === page.id
-                                            ? { ...current, illustrationPrompt: event.target.value }
-                                            : page,
-                                        )
-                                      }
-                                    />
-                                  </label>
-                                </div>
-                                <DialogFooter>
-                                  <Button
-                                    variant="outline"
-                                    onClick={() => submitPage(pageEditor?.id === page.id && pageEditor ? pageEditor : page)}
-                                    disabled={isPending}
-                                  >
-                                    Save Page
+	                              <DialogContent className="max-w-2xl">
+	                                <DialogHeader>
+	                                  <DialogTitle>Edit Page {page.order}</DialogTitle>
+	                                  <DialogDescription>Update the text, illustration prompt, and page-specific world assets without changing the canonical order.</DialogDescription>
+	                                </DialogHeader>
+	                                <div className="grid gap-3">
+	                                  <label className="space-y-1 text-sm">
+	                                    <span className="font-medium">Title</span>
+	                                    <Input
+	                                      value={editablePage.title}
+	                                      onChange={(event) =>
+	                                        setPageEditor((current) =>
+	                                          current && current.id === page.id
+	                                            ? { ...current, title: event.target.value }
+	                                            : { ...page, title: event.target.value },
+	                                        )
+	                                      }
+	                                    />
+	                                  </label>
+	                                  <label className="space-y-1 text-sm">
+	                                    <span className="font-medium">Text</span>
+	                                    <Textarea
+	                                      value={editablePage.text}
+	                                      rows={4}
+	                                      onChange={(event) =>
+	                                        setPageEditor((current) =>
+	                                          current && current.id === page.id
+	                                            ? { ...current, text: event.target.value }
+	                                            : { ...page, text: event.target.value },
+	                                        )
+	                                      }
+	                                    />
+	                                  </label>
+	                                  <label className="space-y-1 text-sm">
+	                                    <span className="font-medium">Illustration Prompt</span>
+	                                    <Textarea
+	                                      value={editablePage.illustrationPrompt}
+	                                      rows={3}
+	                                      onChange={(event) =>
+	                                        setPageEditor((current) =>
+	                                          current && current.id === page.id
+	                                            ? { ...current, illustrationPrompt: event.target.value }
+	                                            : { ...page, illustrationPrompt: event.target.value },
+	                                        )
+	                                      }
+	                                    />
+	                                  </label>
+	                                  <div className="grid gap-3 lg:grid-cols-2">
+	                                    <div className="space-y-2">
+	                                      <p className="text-sm font-medium">Characters used on this page</p>
+	                                      <div className="flex flex-wrap gap-2">
+	                                        {selectedCharacters.map((character) => {
+	                                          const isSelected = editablePage.characterIds.includes(character.id)
+	                                          return (
+	                                            <Button
+	                                              key={character.id}
+	                                              type="button"
+	                                              variant={isSelected ? "default" : "outline"}
+	                                              size="sm"
+	                                              className="rounded-full"
+	                                              onClick={() =>
+	                                                setPageEditor((current) => {
+	                                                  const next = current && current.id === page.id ? current : page
+	                                                  const nextIds = isSelected
+	                                                    ? next.characterIds.filter((id) => id !== character.id)
+	                                                    : [...next.characterIds, character.id]
+	                                                  return current && current.id === page.id
+	                                                    ? { ...current, characterIds: nextIds }
+	                                                    : { ...page, characterIds: nextIds }
+	                                                })
+	                                              }
+	                                            >
+	                                              {character.name}
+	                                            </Button>
+	                                          )
+	                                        })}
+	                                      </div>
+	                                    </div>
+	                                    <div className="space-y-2">
+	                                      <p className="text-sm font-medium">Settings used on this page</p>
+	                                      <div className="flex flex-wrap gap-2">
+	                                        {selectedSettings.map((setting) => {
+	                                          const isSelected = editablePage.settingIds.includes(setting.id)
+	                                          return (
+	                                            <Button
+	                                              key={setting.id}
+	                                              type="button"
+	                                              variant={isSelected ? "default" : "outline"}
+	                                              size="sm"
+	                                              className="rounded-full"
+	                                              onClick={() =>
+	                                                setPageEditor((current) => {
+	                                                  const next = current && current.id === page.id ? current : page
+	                                                  const nextIds = isSelected
+	                                                    ? next.settingIds.filter((id) => id !== setting.id)
+	                                                    : [...next.settingIds, setting.id]
+	                                                  return current && current.id === page.id
+	                                                    ? { ...current, settingIds: nextIds }
+	                                                    : { ...page, settingIds: nextIds }
+	                                                })
+	                                              }
+	                                            >
+	                                              {setting.name}
+	                                            </Button>
+	                                          )
+	                                        })}
+	                                      </div>
+	                                    </div>
+	                                  </div>
+	                                </div>
+	                                <DialogFooter>
+	                                  <Button
+	                                    variant="outline"
+	                                    onClick={() => submitPage(editablePage)}
+	                                    disabled={isPending}
+	                                  >
+	                                    Save Page
                                   </Button>
                                 </DialogFooter>
                               </DialogContent>
@@ -496,13 +572,13 @@ export function BookStudio({ workspace, selectedBookId }: BookStudioProps) {
             </section>
           </TabsContent>
 
-          <TabsContent value="assets" className="space-y-4">
-            <section className="grid gap-4 lg:grid-cols-2">
-              <div className="rounded-3xl border bg-card p-4 shadow-sm">
-                <div className="mb-3 flex items-center gap-2">
-                  <ImageIcon className="size-4 text-primary" aria-hidden="true" />
-                  <h3 className="font-semibold">Characters</h3>
-                </div>
+	          <TabsContent value="assets" className="space-y-4">
+	            <section className="grid gap-4 lg:grid-cols-2">
+	              <div className="rounded-3xl border bg-card p-4 shadow-sm">
+	                <div className="mb-3 flex items-center gap-2">
+	                  <ImageIcon className="size-4 text-primary" aria-hidden="true" />
+	                  <h3 className="font-semibold">World Characters</h3>
+	                </div>
                 <div className="space-y-3">
                   {selectedCharacters.map((character) => (
                     <div key={character.id} className="rounded-2xl border p-3">
@@ -534,11 +610,11 @@ export function BookStudio({ workspace, selectedBookId }: BookStudioProps) {
                   ))}
                 </div>
               </div>
-              <div className="rounded-3xl border bg-card p-4 shadow-sm">
-                <div className="mb-3 flex items-center gap-2">
-                  <Layers3Icon className="size-4 text-primary" aria-hidden="true" />
-                  <h3 className="font-semibold">Settings</h3>
-                </div>
+	              <div className="rounded-3xl border bg-card p-4 shadow-sm">
+	                <div className="mb-3 flex items-center gap-2">
+	                  <Layers3Icon className="size-4 text-primary" aria-hidden="true" />
+	                  <h3 className="font-semibold">World Settings</h3>
+	                </div>
                 <div className="space-y-3">
                   {selectedSettings.map((setting) => (
                     <div key={setting.id} className="rounded-2xl border p-3">
@@ -674,16 +750,26 @@ export function BookStudio({ workspace, selectedBookId }: BookStudioProps) {
       </main>
 
       <aside className="space-y-4">
-        <section className="rounded-3xl border bg-card p-4 shadow-sm">
-          <div className="flex items-center gap-2">
-            <Settings2Icon className="size-4 text-primary" aria-hidden="true" />
-            <h3 className="font-semibold">Workspace</h3>
-          </div>
-          <div className="mt-4 space-y-3 text-sm">
-            <div className="flex items-center justify-between gap-3">
-              <span className="text-muted-foreground">Draft</span>
-              <Badge variant="outline" className="rounded-md">{selectedDraft?.id ?? "n/a"}</Badge>
-            </div>
+	        <section className="rounded-3xl border bg-card p-4 shadow-sm">
+	          <div className="flex items-center gap-2">
+	            <Settings2Icon className="size-4 text-primary" aria-hidden="true" />
+	            <h3 className="font-semibold">Workspace</h3>
+	          </div>
+	          <div className="mt-4 space-y-3 text-sm">
+	            <div className="flex items-center justify-between gap-3">
+	              <span className="text-muted-foreground">World</span>
+	              {selectedWorld ? (
+	                <Link href={`/worlds/${selectedWorld.id}`} className="inline-flex rounded-md focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+	                  <Badge variant="outline" className="rounded-md">{selectedWorld.name}</Badge>
+	                </Link>
+	              ) : (
+	                <Badge variant="outline" className="rounded-md">n/a</Badge>
+	              )}
+	            </div>
+	            <div className="flex items-center justify-between gap-3">
+	              <span className="text-muted-foreground">Draft</span>
+	              <Badge variant="outline" className="rounded-md">{selectedDraft?.id ?? "n/a"}</Badge>
+	            </div>
             <div className="flex items-center justify-between gap-3">
               <span className="text-muted-foreground">Chapters</span>
               <span className="font-medium">{selectedChapters.length}</span>

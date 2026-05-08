@@ -8,16 +8,16 @@ import { cn } from "@/lib/utils"
 
 const navigation = [
   {
+    href: "/worlds",
+    label: "Worlds",
+    description: "Shared canon and reference sheets",
+    icon: Layers3Icon,
+  },
+  {
     href: "/books",
     label: "Books",
     description: "Browse and edit stories",
     icon: BookTextIcon,
-  },
-  {
-    href: "/assets",
-    label: "Assets",
-    description: "Characters and settings",
-    icon: Layers3Icon,
   },
 ] as const
 
@@ -39,7 +39,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </div>
             </div>
             <p className="mt-3 text-sm text-muted-foreground">
-              Draft stories, publish releases, and keep reusable assets aligned with the book model.
+              Draft worlds, publish books, and keep reusable canon aligned across every workflow.
             </p>
           </div>
 

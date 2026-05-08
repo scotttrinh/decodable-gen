@@ -114,6 +114,7 @@ function fallbackStep(snapshot: BookSnapshot, step: GenerationStep) {
 
 function combineSnapshot(snapshot: BookSnapshot, patch: Partial<BookSnapshot>): BookSnapshot {
   return {
+    world: patch.world ?? snapshot.world,
     book: patch.book ?? snapshot.book,
     draft: patch.draft ?? snapshot.draft,
     chapters: patch.chapters ?? snapshot.chapters,
@@ -167,6 +168,7 @@ function makeAssetJob(
   return {
     id: `job-${crypto.randomUUID()}`,
     bookId: project.bookId,
+    // The generation job remains book-scoped, but the asset file lives under the world.
     step: "asset-sheet" as const,
     model: getGenerationModelId("asset-sheet"),
     prompt,
@@ -312,6 +314,7 @@ export async function runGenerationStep(
           characterSchema.omit({ updatedAt: true }).extend({
             id: z.string(),
             bookId: z.string(),
+            worldId: z.string(),
           }),
         ),
       }),
@@ -327,6 +330,7 @@ export async function runGenerationStep(
           settingSchema.omit({ updatedAt: true }).extend({
             id: z.string(),
             bookId: z.string(),
+            worldId: z.string(),
           }),
         ),
       }),
@@ -342,6 +346,7 @@ export async function runGenerationStep(
           pageSchema.omit({ updatedAt: true }).extend({
             id: z.string(),
             bookId: z.string(),
+            worldId: z.string(),
             chapterId: z.string(),
           }),
         ),
@@ -366,6 +371,7 @@ export async function runGenerationStep(
           illustrationSchema.omit({ updatedAt: true }).extend({
             id: z.string(),
             bookId: z.string(),
+            worldId: z.string(),
             pageId: z.string(),
           }),
         ),
@@ -374,6 +380,7 @@ export async function runGenerationStep(
         illustrations: snapshot.pages.map((page) => ({
           id: `illustration-${page.id}`,
           bookId: snapshot.book.id,
+          worldId: snapshot.book.worldId,
           pageId: page.id,
           prompt: page.illustrationPrompt,
           status: "generated" as const,
@@ -493,7 +500,7 @@ export async function runAssetProjectGeneration(
   }
 
   const savedImage = saveGeneratedAssetFile({
-    bookId: project.bookId,
+    worldId: project.worldId,
     kind: project.kind,
     projectId: project.id,
     mediaType: generatedMediaType,
