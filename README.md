@@ -16,6 +16,14 @@ bun dev
 
 Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
 
+## Environment
+
+Copy `.env.example` to `.env.local` and set the AI Gateway key plus any model overrides you want to use.
+
+- `AI_GATEWAY_API_KEY`: Vercel AI Gateway API key
+- `AI_MODEL`: shared default model for generation
+- `AI_MODEL_SPEC`, `AI_MODEL_OUTLINE`, `AI_MODEL_CHARACTERS`, `AI_MODEL_SETTINGS`, `AI_MODEL_PAGES`, `AI_MODEL_ILLUSTRATIONS`, `AI_MODEL_FINALIZE`, `AI_MODEL_EXPORT_SUMMARY`: optional step-specific model overrides
+
 You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
 
 This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
