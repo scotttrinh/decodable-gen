@@ -15,7 +15,6 @@ import {
 import { toast } from "sonner"
 
 import {
-  createBookAction,
   createCharacterAction,
   createSettingAction,
   saveWorldAction,
@@ -130,15 +129,6 @@ export function WorldHome({ workspace, worldId }: WorldHomeProps) {
     })
   }
 
-  const createBook = () => {
-    startTransition(async () => {
-      const book = await createBookAction({ worldId: world.id })
-      toast.success("Book created")
-      router.push(`/books/${book.id}`)
-      router.refresh()
-    })
-  }
-
   const createCharacter = () => {
     startTransition(async () => {
       await createCharacterAction({ worldId: world.id })
@@ -171,10 +161,13 @@ export function WorldHome({ workspace, worldId }: WorldHomeProps) {
               </p>
             </div>
             <div className="flex flex-wrap gap-2">
-              <Button className="rounded-xl" onClick={createBook} disabled={isPending}>
+              <Link
+                href={`/books/new?worldId=${world.id}`}
+                className="inline-flex h-8 items-center gap-2 rounded-xl border border-transparent bg-primary px-3 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+              >
                 <PlusIcon className="size-4" aria-hidden="true" />
                 New Book
-              </Button>
+              </Link>
               <Button variant="outline" className="rounded-xl" onClick={createCharacter} disabled={isPending || books.length === 0}>
                 <PlusIcon className="size-4" aria-hidden="true" />
                 New Character

@@ -1,14 +1,7 @@
-"use client"
-
-import * as React from "react"
 import Link from "next/link"
-import { useRouter } from "next/navigation"
 import { BookTextIcon, Layers3Icon, PlusIcon, SparklesIcon } from "lucide-react"
-import { toast } from "sonner"
 
-import { createBookAction } from "@/app/actions"
 import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
 import type { BookWorkspaceView as BookWorkspace } from "@/modules/workspace/types"
 
 type BookLibraryProps = {
@@ -16,18 +9,6 @@ type BookLibraryProps = {
 }
 
 export function BookLibrary({ workspace }: BookLibraryProps) {
-  const router = useRouter()
-  const [isPending, startTransition] = React.useTransition()
-
-  const createBook = () => {
-    startTransition(async () => {
-      const book = await createBookAction({ worldId: workspace.worlds[0]?.id })
-      toast.success("Book created")
-      router.push(`/books/${book.id}`)
-      router.refresh()
-    })
-  }
-
   return (
     <main className="mx-auto min-h-screen w-full max-w-7xl px-4 py-4 sm:px-6 lg:px-8">
       <section className="overflow-hidden rounded-[2rem] border bg-card/90 shadow-sm">
@@ -47,10 +28,13 @@ export function BookLibrary({ workspace }: BookLibraryProps) {
               </p>
             </div>
             <div className="flex flex-wrap gap-2">
-              <Button className="rounded-xl" onClick={createBook} disabled={isPending}>
+              <Link
+                href="/books/new"
+                className="inline-flex h-8 items-center gap-2 rounded-xl border border-transparent bg-primary px-3 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+              >
                 <PlusIcon className="size-4" aria-hidden="true" />
                 New Book
-              </Button>
+              </Link>
               <Link
                 href="/worlds"
                 className="inline-flex h-8 items-center gap-2 rounded-xl border border-border bg-background px-3 text-sm font-medium transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"

@@ -215,15 +215,53 @@ export function recordGenerationJob(workspace: Workspace, job: GenerationJob) {
   return workspace.generationJobs.upsert(job)
 }
 
+export type GenerationContext = {
+  storyPrompt?: string
+  characterIds?: string[]
+  settingIds?: string[]
+}
+
+function formatContextForPrompt(snapshot: BookSnapshot, context: GenerationContext | undefined) {
+  if (!context) return ""
+  const parts: string[] = []
+  if (context.storyPrompt?.trim()) {
+    parts.push(`Story idea from the author:\n${context.storyPrompt.trim()}`)
+  }
+  if (context.characterIds?.length) {
+    const lines = context.characterIds
+      .map((id) => snapshot.characters.find((c) => c.id === id))
+      .filter((c): c is NonNullable<typeof c> => Boolean(c))
+      .map((c) => `- ${c.name} (id: ${c.id}): ${c.description || c.role || ""}`.trim())
+    if (lines.length) parts.push(`Featured characters (link by id on relevant pages):\n${lines.join("\n")}`)
+  }
+  if (context.settingIds?.length) {
+    const lines = context.settingIds
+      .map((id) => snapshot.settings.find((s) => s.id === id))
+      .filter((s): s is NonNullable<typeof s> => Boolean(s))
+      .map((s) => `- ${s.name} (id: ${s.id}): ${s.description || ""}`.trim())
+    if (lines.length) parts.push(`Featured settings (link by id on relevant pages):\n${lines.join("\n")}`)
+  }
+  if (snapshot.book.phonicsFocus.length) {
+    parts.push(`Phonics focus to emphasize: ${snapshot.book.phonicsFocus.join(", ")}`)
+  }
+  if (snapshot.book.vocabularyFocus.length) {
+    parts.push(`Sight word / vocabulary focus: ${snapshot.book.vocabularyFocus.join(", ")}`)
+  }
+  parts.push(`Reading level: ${snapshot.book.readingLevel}; target page count: ${snapshot.book.targetPageCount}.`)
+  return parts.length ? `\n\n${parts.join("\n\n")}` : ""
+}
+
 export async function runGenerationStep(
   workspace: Workspace,
   snapshot: BookSnapshot,
   step: GenerationStep,
+  context?: GenerationContext,
 ) {
   if (step === "asset-sheet") {
     throw new Error("Asset sheet generation uses the asset project pipeline")
   }
-  const prompt = `Generate the ${step} artifact for "${snapshot.book.title}". Keep the reusable character and setting assets aligned across the entire book.`
+  const contextBlock = formatContextForPrompt(snapshot, context)
+  const prompt = `Generate the ${step} artifact for "${snapshot.book.title}". Keep the reusable character and setting assets aligned across the entire book.${contextBlock}`
   const job = makeJob(snapshot.book.id, step, prompt, {
     bookId: snapshot.book.id,
     draftId: snapshot.draft.id,
@@ -425,6 +463,22 @@ export async function runGenerationStep(
     },
     job: completedJob,
   }
+}
+
+export async function runWizardPipeline(
+  workspace: Workspace,
+  bookId: string,
+  context: GenerationContext,
+) {
+  const steps: GenerationStep[] = ["spec", "outline", "pages"]
+  let lastSnapshot: BookSnapshot | undefined
+  for (const step of steps) {
+    const snapshot = workspace.bookSnapshot(bookId)
+    if (!snapshot) throw new Error(`Book ${bookId} not found`)
+    const result = await runGenerationStep(workspace, snapshot, step, context)
+    lastSnapshot = result.snapshot as BookSnapshot
+  }
+  return lastSnapshot
 }
 
 export async function generateBookExportSummary(snapshot: BookSnapshot) {

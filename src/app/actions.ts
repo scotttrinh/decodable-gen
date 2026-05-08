@@ -43,7 +43,8 @@ import {
   updateAssetProject,
 } from "@/modules/asset/service"
 import { buildAssetProjectDraft } from "@/modules/asset/prompt"
-import { runAssetProjectGeneration, runGenerationStep } from "@/modules/generation/service"
+import { runAssetProjectGeneration, runGenerationStep, runWizardPipeline } from "@/modules/generation/service"
+import { resolveOgFocusPhonics } from "@/modules/book/og-focuses"
 
 const bookFormSchema = z.object({
   bookId: z.string(),
@@ -57,11 +58,6 @@ const bookFormSchema = z.object({
   notes: z.string(),
   outline: z.string(),
   illustrationNotes: z.string(),
-})
-
-const bookCreateSchema = z.object({
-  title: z.string().optional(),
-  worldId: z.string().optional(),
 })
 
 const worldCreateSchema = z.object({
@@ -201,20 +197,71 @@ export async function savePageAction(formData: unknown) {
   return { ok: true }
 }
 
-export async function createBookAction(input: unknown) {
+const wizardCreateSchema = z.object({
+  worldId: z.string().optional(),
+  newWorld: z
+    .object({
+      name: z.string().min(1),
+      description: z.string().optional(),
+      tagline: z.string().optional(),
+    })
+    .optional(),
+  storyPrompt: z.string().min(1),
+  title: z.string().optional(),
+  readingLevel: readingLevelSchema,
+  targetPageCount: z.coerce.number().int().min(4),
+  ogFocusIds: z.array(z.string()).default([]),
+  manualPhonics: z.array(z.string()).default([]),
+  manualVocabulary: z.array(z.string()).default([]),
+  characterIds: z.array(z.string()).default([]),
+  settingIds: z.array(z.string()).default([]),
+})
+
+export async function createBookFromWizardAction(input: unknown) {
   const ws = getWorkspace()
-  const parsed = bookCreateSchema.parse(input ?? {})
+  const parsed = wizardCreateSchema.parse(input)
+
+  let worldId = parsed.worldId
+  if (!worldId && parsed.newWorld) {
+    const world = createWorld(ws, {
+      name: parsed.newWorld.name,
+      description: parsed.newWorld.description,
+    })
+    if (parsed.newWorld.tagline) {
+      updateWorld(ws, world.id, { tagline: parsed.newWorld.tagline })
+    }
+    worldId = world.id
+  }
+  if (!worldId) {
+    throw new Error("Select an existing world or provide a new world name")
+  }
+
+  const phonicsFocus = Array.from(
+    new Set([...resolveOgFocusPhonics(parsed.ogFocusIds), ...parsed.manualPhonics]),
+  )
+  const vocabularyFocus = Array.from(new Set(parsed.manualVocabulary))
+
   const book = createBook(ws, {
+    worldId,
     title: parsed.title,
-    worldId: parsed.worldId,
+    readingLevel: parsed.readingLevel,
+    targetPageCount: parsed.targetPageCount,
+    phonicsFocus,
+    vocabularyFocus,
   })
+
+  await runWizardPipeline(ws, book.id, {
+    storyPrompt: parsed.storyPrompt,
+    characterIds: parsed.characterIds,
+    settingIds: parsed.settingIds,
+  })
+
   revalidatePath("/")
   revalidatePath("/books")
-  if (book.worldId) {
-    revalidatePath(`/worlds/${book.worldId}`)
-    revalidatePath(`/worlds/${book.worldId}/assets`)
-  }
-  return book
+  revalidatePath(`/worlds/${worldId}`)
+  revalidatePath(`/worlds/${worldId}/assets`)
+  revalidatePath(`/books/${book.id}`)
+  return { bookId: book.id }
 }
 
 export async function createWorldAction(input: unknown) {
