@@ -327,6 +327,8 @@ export async function runGenerationStep(
     resultSnapshot = combineSnapshot(snapshot, {
       pages: typed.pages.map((page, index) => ({
         ...page,
+        bookId: snapshot.book.id,
+        worldId: snapshot.book.worldId,
         order: index + 1,
         updatedAt: now(),
       })),
