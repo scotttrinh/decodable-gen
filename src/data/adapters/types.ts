@@ -10,6 +10,7 @@ export const entityTypes = [
   "illustration",
   "generationJob",
   "migration",
+  "style",
 ] as const
 
 export type EntityType = (typeof entityTypes)[number]

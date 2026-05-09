@@ -165,8 +165,8 @@ export function WorldHome({ workspace, worldId }: WorldHomeProps) {
               World Home
             </div>
             <div className="max-w-3xl space-y-3">
-              <h1 className="text-4xl font-semibold tracking-tight text-balance">{world.name}</h1>
-              <p className="max-w-2xl text-sm text-muted-foreground sm:text-base">
+              <h1 className="break-words text-4xl font-semibold tracking-tight text-balance">{world.name}</h1>
+              <p className="max-w-2xl break-words text-sm text-muted-foreground sm:text-base">
                 {world.tagline || world.description || "Define the shared canon for this world, then reuse it across books."}
               </p>
             </div>
@@ -348,8 +348,8 @@ export function WorldHome({ workspace, worldId }: WorldHomeProps) {
                     className="flex items-start justify-between gap-3 rounded-2xl border p-3 transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
                   >
                     <div className="min-w-0">
-                      <p className="font-medium">{sheet.subjectKind} image</p>
-                      <p className="text-sm text-muted-foreground">{sheet.model}</p>
+                      <p className="break-words font-medium">{sheet.subjectKind} image</p>
+                      <p className="break-words text-sm text-muted-foreground">{sheet.model}</p>
                     </div>
                     <Badge variant="secondary" className="rounded-md capitalize">
                       {sheet.source}
@@ -408,8 +408,8 @@ export function WorldHome({ workspace, worldId }: WorldHomeProps) {
                     className="flex items-start justify-between gap-3 rounded-2xl border p-3 transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
                   >
                     <div className="min-w-0">
-                      <p className="font-medium">{book.title}</p>
-                      <p className="text-sm text-muted-foreground">{book.subtitle}</p>
+                      <p className="break-words font-medium">{book.title}</p>
+                      <p className="line-clamp-2 break-words text-sm text-muted-foreground">{book.subtitle}</p>
                     </div>
                     <ChevronRightIcon className="size-4 text-muted-foreground" aria-hidden="true" />
                   </Link>
@@ -439,10 +439,10 @@ export function WorldHome({ workspace, worldId }: WorldHomeProps) {
                     className="flex items-start justify-between gap-3 rounded-2xl border p-3 transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
                   >
                     <div className="min-w-0">
-                      <p className="font-medium">{item.label}</p>
-                      <p className="text-sm text-muted-foreground">{item.kind}</p>
+                      <p className="break-words font-medium">{item.label}</p>
+                      <p className="break-words text-sm text-muted-foreground">{item.kind}</p>
                     </div>
-                    <p className="text-xs text-muted-foreground">{formatDate(item.sortTimestamp)}</p>
+                    <p className="shrink-0 text-xs text-muted-foreground">{formatDate(item.sortTimestamp)}</p>
                   </Link>
                 ))
               ) : (

@@ -15,28 +15,6 @@ function now() {
   return new Date().toISOString()
 }
 
-function buildCharacterPrompt(character: Character) {
-  return composeDetailedPrompt({
-    kind: "character",
-    name: character.name,
-    description: character.description,
-    styleGuide: character.styleGuide ?? "Soft gouache, clear silhouettes, and cozy print-friendly composition.",
-    continuityNotes: character.continuityNotes,
-    visualNotes: character.visualNotes,
-  })
-}
-
-function buildSettingPrompt(setting: Setting) {
-  return composeDetailedPrompt({
-    kind: "setting",
-    name: setting.name,
-    description: setting.description,
-    styleGuide: setting.styleGuide ?? "Soft gouache, clear silhouettes, and cozy print-friendly composition.",
-    continuityNotes: setting.continuityNotes,
-    visualNotes: setting.sensoryNotes,
-  })
-}
-
 function buildFallbackImage(kind: "character" | "setting", name: string, prompt: string, sourceLabel: string) {
   const title = `${name} ${kind} reference`
   const safePrompt = prompt.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;")
@@ -105,7 +83,6 @@ export function createCharacter(
     description?: string
     visualNotes?: string
     continuityNotes?: string
-    styleGuide?: string
   },
 ): Character {
   workspace.ensureSeeded()
@@ -117,7 +94,6 @@ export function createCharacter(
     description: input.description?.trim() || "",
     visualNotes: input.visualNotes?.trim() || "",
     continuityNotes: input.continuityNotes?.trim() || "",
-    styleGuide: input.styleGuide?.trim() || undefined,
     referenceImageUrl: undefined,
     latestImageGenerationId: undefined,
     createdAt: timestamp,
@@ -134,7 +110,6 @@ export function createSetting(
     description?: string
     sensoryNotes?: string
     continuityNotes?: string
-    styleGuide?: string
   },
 ): Setting {
   workspace.ensureSeeded()
@@ -146,7 +121,6 @@ export function createSetting(
     description: input.description?.trim() || "",
     sensoryNotes: input.sensoryNotes?.trim() || "",
     continuityNotes: input.continuityNotes?.trim() || "",
-    styleGuide: input.styleGuide?.trim() || undefined,
     referenceImageUrl: undefined,
     latestImageGenerationId: undefined,
     createdAt: timestamp,
@@ -204,17 +178,16 @@ export async function generateCharacterImage(
     description?: string
     visualNotes?: string
     continuityNotes?: string
-    styleGuide?: string
   } = {},
 ) {
   const character = resolveSubject(workspace, "character", characterId) as Character
+  const world = workspace.worlds.find(character.worldId)
   const prompt = composeDetailedPrompt({
     kind: "character",
     name: options.name ?? character.name,
     description: options.description ?? character.description,
     styleGuide:
-      options.styleGuide ??
-      character.styleGuide ??
+      world?.styleGuide ??
       "Soft gouache, clear silhouettes, and cozy print-friendly composition.",
     continuityNotes: options.continuityNotes ?? character.continuityNotes,
     visualNotes: options.visualNotes ?? character.visualNotes,
@@ -305,17 +278,16 @@ export async function generateSettingImage(
     description?: string
     sensoryNotes?: string
     continuityNotes?: string
-    styleGuide?: string
   } = {},
 ) {
   const setting = resolveSubject(workspace, "setting", settingId) as Setting
+  const world = workspace.worlds.find(setting.worldId)
   const prompt = composeDetailedPrompt({
     kind: "setting",
     name: options.name ?? setting.name,
     description: options.description ?? setting.description,
     styleGuide:
-      options.styleGuide ??
-      setting.styleGuide ??
+      world?.styleGuide ??
       "Soft gouache, clear silhouettes, and cozy print-friendly composition.",
     continuityNotes: options.continuityNotes ?? setting.continuityNotes,
     visualNotes: options.sensoryNotes ?? setting.sensoryNotes,

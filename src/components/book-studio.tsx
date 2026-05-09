@@ -578,14 +578,14 @@ export function BookStudio({ workspace, selectedBookId }: BookStudioProps) {
                   {selectedCharacters.map((character) => (
                     <div key={character.id} className="rounded-2xl border p-3">
                       <div className="flex items-center justify-between gap-2">
-                        <div>
-                          <p className="font-medium">{character.name}</p>
-                          <p className="text-xs text-muted-foreground">{character.role}</p>
+                        <div className="min-w-0">
+                          <p className="break-words font-medium">{character.name}</p>
+                          <p className="break-words text-xs text-muted-foreground">{character.role}</p>
                         </div>
                         <Badge variant="outline" className="rounded-md">Reuse</Badge>
                       </div>
-                      <p className="mt-2 text-sm text-muted-foreground">{character.description}</p>
-                      <p className="mt-2 text-xs text-muted-foreground">{character.visualNotes}</p>
+                      <p className="mt-2 break-words text-sm text-muted-foreground">{character.description}</p>
+                      <p className="mt-2 break-words text-xs text-muted-foreground">{character.visualNotes}</p>
                       {character.referenceImageUrl ? (
                         <a
                           href={character.referenceImageUrl}
@@ -613,9 +613,9 @@ export function BookStudio({ workspace, selectedBookId }: BookStudioProps) {
                 <div className="space-y-3">
                   {selectedSettings.map((setting) => (
                     <div key={setting.id} className="rounded-2xl border p-3">
-                      <p className="font-medium">{setting.name}</p>
-                      <p className="text-sm text-muted-foreground">{setting.description}</p>
-                      <p className="mt-2 text-xs text-muted-foreground">{setting.sensoryNotes}</p>
+                      <p className="break-words font-medium">{setting.name}</p>
+                      <p className="break-words text-sm text-muted-foreground">{setting.description}</p>
+                      <p className="mt-2 break-words text-xs text-muted-foreground">{setting.sensoryNotes}</p>
                       {setting.referenceImageUrl ? (
                         <a
                           href={setting.referenceImageUrl}
@@ -795,7 +795,7 @@ export function BookStudio({ workspace, selectedBookId }: BookStudioProps) {
                   <p className="font-medium capitalize">{job.step}</p>
                   <Badge variant="secondary" className="rounded-md">{job.status}</Badge>
                 </div>
-                <p className="mt-2 line-clamp-3 text-xs text-muted-foreground">{job.prompt}</p>
+                <p className="mt-2 line-clamp-3 break-words text-xs text-muted-foreground">{job.prompt}</p>
               </div>
             ))}
           </div>

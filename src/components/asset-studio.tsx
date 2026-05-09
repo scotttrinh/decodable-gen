@@ -54,7 +54,6 @@ type EditorState = {
   visualNotes: string
   sensoryNotes: string
   continuityNotes: string
-  styleGuide: string
   adjustments: string
 }
 
@@ -66,7 +65,6 @@ function emptyEditorState(subject?: Character | Setting): EditorState {
       visualNotes: "",
       sensoryNotes: "",
       continuityNotes: "",
-      styleGuide: "",
       adjustments: "",
     }
   }
@@ -77,7 +75,6 @@ function emptyEditorState(subject?: Character | Setting): EditorState {
     visualNotes: "visualNotes" in subject ? subject.visualNotes : "",
     sensoryNotes: "sensoryNotes" in subject ? subject.sensoryNotes : "",
     continuityNotes: subject.continuityNotes,
-    styleGuide: subject.styleGuide ?? "",
     adjustments: "",
   }
 }
@@ -136,7 +133,6 @@ function AssetEditorPane({
           description: editor.description,
           visualNotes: editor.visualNotes,
           continuityNotes: editor.continuityNotes,
-          styleGuide: editor.styleGuide,
         })
       } else {
         await updateSettingAction({
@@ -145,7 +141,6 @@ function AssetEditorPane({
           description: editor.description,
           sensoryNotes: editor.sensoryNotes,
           continuityNotes: editor.continuityNotes,
-          styleGuide: editor.styleGuide,
         })
       }
       toast.success(`${subjectTitle(kind)} saved`)
@@ -165,7 +160,6 @@ function AssetEditorPane({
           description: editor.description,
           visualNotes: editor.visualNotes,
           continuityNotes: editor.continuityNotes,
-          styleGuide: editor.styleGuide,
         })
       } else {
         await generateSettingImageAction({
@@ -176,7 +170,6 @@ function AssetEditorPane({
           description: editor.description,
           sensoryNotes: editor.sensoryNotes,
           continuityNotes: editor.continuityNotes,
-          styleGuide: editor.styleGuide,
         })
       }
       toast.success(mode === "adjust" ? "Image adjusted" : "Image generated")
@@ -233,7 +226,7 @@ function AssetEditorPane({
                 </Link>
               ) : null}
             </div>
-            <h2 className="text-2xl font-semibold tracking-tight">
+            <h2 className="break-words text-2xl font-semibold tracking-tight">
               {selectedSubject?.name || `Untitled ${subjectTitle(kind)}`}
             </h2>
             <p className="max-w-3xl text-sm text-muted-foreground">
@@ -308,41 +301,6 @@ function AssetEditorPane({
                   value={editor.continuityNotes}
                   rows={3}
                   onChange={(event) => setEditor((state) => ({ ...state, continuityNotes: event.target.value }))}
-                />
-              </label>
-              <label className="flex min-w-0 flex-col gap-1.5 text-sm">
-                <div className="flex items-center justify-between">
-                  <span className="font-medium">Style Guide</span>
-                  <Select
-                    value=""
-                    onValueChange={(value) => {
-                      setEditor((state) => ({ ...state, styleGuide: value }))
-                    }}
-                  >
-                    <SelectTrigger className="h-8 w-fit border-none bg-transparent p-0 text-xs font-normal text-muted-foreground hover:text-foreground focus:ring-0">
-                      <SelectValue placeholder="Preset Styles" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {selectedWorld.styleGuide && (
-                        <>
-                          <SelectItem value={selectedWorld.styleGuide}>
-                            World Style (Current)
-                          </SelectItem>
-                          <SelectSeparator />
-                        </>
-                      )}
-                      {workspace.styles.map((style) => (
-                        <SelectItem key={style.id} value={style.promptSnippet}>
-                          {style.name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-                <Textarea
-                  value={editor.styleGuide}
-                  rows={3}
-                  onChange={(event) => setEditor((state) => ({ ...state, styleGuide: event.target.value }))}
                 />
               </label>
             </div>
@@ -420,7 +378,7 @@ function AssetEditorPane({
                       </Badge>
                     </div>
                     {generation.prompt ? (
-                      <p className="mt-2 line-clamp-4 text-xs text-muted-foreground">{generation.prompt}</p>
+                      <p className="mt-2 line-clamp-4 break-words text-xs text-muted-foreground">{generation.prompt}</p>
                     ) : null}
                     {generation.imageUrl ? (
                       // eslint-disable-next-line @next/next/no-img-element
@@ -464,7 +422,7 @@ function AssetEditorPane({
                         {job.status}
                       </Badge>
                     </div>
-                    <p className="mt-2 line-clamp-3 text-xs text-muted-foreground">{job.prompt}</p>
+                    <p className="mt-2 line-clamp-3 break-words text-xs text-muted-foreground">{job.prompt}</p>
                   </div>
                 ))
               ) : (
@@ -526,7 +484,7 @@ export function AssetStudio({ workspace, selectedBookId, selectedWorldId }: Asse
   }
 
   return (
-    <div className="grid gap-4 xl:grid-cols-[18rem_minmax(0,1fr)_20rem]">
+    <div className="grid gap-4 xl:grid-cols-[18rem_minmax(0,1fr)]">
       <aside className="space-y-4">
         <section className="rounded-3xl border bg-card p-4 shadow-sm">
           <div className="flex items-center justify-between gap-2">
@@ -608,7 +566,7 @@ export function AssetStudio({ workspace, selectedBookId, selectedWorldId }: Asse
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <p className="truncate font-medium">{subject.name}</p>
-                    <p className="truncate text-xs text-muted-foreground">
+                    <p className="line-clamp-2 break-words text-xs text-muted-foreground">
                       {kind === "character"
                         ? (subject as Character).visualNotes || subject.description
                         : (subject as Setting).sensoryNotes || subject.description}

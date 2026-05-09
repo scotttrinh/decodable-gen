@@ -154,6 +154,9 @@ export type GenerationContext = {
 function formatContextForPrompt(snapshot: BookSnapshot, context: GenerationContext | undefined) {
   if (!context) return ""
   const parts: string[] = []
+  if (snapshot.world.styleGuide) {
+    parts.push(`Illustration style guide for this world:\n${snapshot.world.styleGuide}`)
+  }
   if (context.storyPrompt?.trim()) {
     parts.push(`Story idea from the author:\n${context.storyPrompt.trim()}`)
   }

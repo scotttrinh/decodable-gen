@@ -296,7 +296,6 @@ export async function createCharacterAction(input: {
   description?: string
   visualNotes?: string
   continuityNotes?: string
-  styleGuide?: string
 }) {
   const ws = getWorkspace()
   const character = createCharacter(ws, {
@@ -305,7 +304,6 @@ export async function createCharacterAction(input: {
     description: input.description,
     visualNotes: input.visualNotes,
     continuityNotes: input.continuityNotes,
-    styleGuide: input.styleGuide,
   })
   revalidatePath("/")
   revalidatePath("/worlds")
@@ -320,7 +318,6 @@ export async function createSettingAction(input: {
   description?: string
   sensoryNotes?: string
   continuityNotes?: string
-  styleGuide?: string
 }) {
   const ws = getWorkspace()
   const setting = createSetting(ws, {
@@ -329,7 +326,6 @@ export async function createSettingAction(input: {
     description: input.description,
     sensoryNotes: input.sensoryNotes,
     continuityNotes: input.continuityNotes,
-    styleGuide: input.styleGuide,
   })
   revalidatePath("/")
   revalidatePath("/worlds")
@@ -344,7 +340,6 @@ export async function updateCharacterAction(input: {
   description?: string
   visualNotes?: string
   continuityNotes?: string
-  styleGuide?: string
 }) {
   const ws = getWorkspace()
   const updated = updateCharacter(ws, input.characterId, {
@@ -352,7 +347,6 @@ export async function updateCharacterAction(input: {
     description: input.description,
     visualNotes: input.visualNotes,
     continuityNotes: input.continuityNotes,
-    styleGuide: input.styleGuide,
   })
   revalidatePath("/")
   revalidatePath("/worlds")
@@ -367,7 +361,6 @@ export async function updateSettingAction(input: {
   description?: string
   sensoryNotes?: string
   continuityNotes?: string
-  styleGuide?: string
 }) {
   const ws = getWorkspace()
   const updated = updateSetting(ws, input.settingId, {
@@ -375,7 +368,6 @@ export async function updateSettingAction(input: {
     description: input.description,
     sensoryNotes: input.sensoryNotes,
     continuityNotes: input.continuityNotes,
-    styleGuide: input.styleGuide,
   })
   revalidatePath("/")
   revalidatePath("/worlds")
@@ -392,7 +384,6 @@ export async function generateCharacterImageAction(input: {
   description?: string
   visualNotes?: string
   continuityNotes?: string
-  styleGuide?: string
 }) {
   const ws = getWorkspace()
   const updated = await generateCharacterImage(ws, input.characterId, input)
@@ -411,7 +402,6 @@ export async function generateSettingImageAction(input: {
   description?: string
   sensoryNotes?: string
   continuityNotes?: string
-  styleGuide?: string
 }) {
   const ws = getWorkspace()
   const updated = await generateSettingImage(ws, input.settingId, input)
