@@ -209,6 +209,22 @@ const wizardCreateSchema = z.object({
   manualVocabulary: z.array(z.string()).default([]),
   characterIds: z.array(z.string()).default([]),
   settingIds: z.array(z.string()).default([]),
+  scaffoldedCharacters: z
+    .array(
+      z.object({
+        name: z.string().min(1),
+        description: z.string().default(""),
+      }),
+    )
+    .default([]),
+  scaffoldedSettings: z
+    .array(
+      z.object({
+        name: z.string().min(1),
+        description: z.string().default(""),
+      }),
+    )
+    .default([]),
 })
 
 export async function createBookFromWizardAction(input: unknown) {
@@ -230,6 +246,25 @@ export async function createBookFromWizardAction(input: unknown) {
     throw new Error("Select an existing world or provide a new world name")
   }
 
+  // Create scaffolded characters and settings
+  const createdCharacterIds = parsed.scaffoldedCharacters.map((scaffold) => {
+    const character = createCharacter(ws, {
+      worldId: worldId!,
+      name: scaffold.name,
+      description: scaffold.description,
+    })
+    return character.id
+  })
+
+  const createdSettingIds = parsed.scaffoldedSettings.map((scaffold) => {
+    const setting = createSetting(ws, {
+      worldId: worldId!,
+      name: scaffold.name,
+      description: scaffold.description,
+    })
+    return setting.id
+  })
+
   const phonicsFocus = Array.from(
     new Set([...resolveOgFocusPhonics(parsed.ogFocusIds), ...parsed.manualPhonics]),
   )
@@ -246,8 +281,8 @@ export async function createBookFromWizardAction(input: unknown) {
 
   await runWizardPipeline(ws, book.id, {
     storyPrompt: parsed.storyPrompt,
-    characterIds: parsed.characterIds,
-    settingIds: parsed.settingIds,
+    characterIds: [...parsed.characterIds, ...createdCharacterIds],
+    settingIds: [...parsed.settingIds, ...createdSettingIds],
   })
 
   revalidatePath("/")

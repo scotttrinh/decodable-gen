@@ -3,7 +3,7 @@
 import * as React from "react"
 import { useRouter } from "next/navigation"
 import Link from "next/link"
-import { ArrowLeftIcon, ArrowRightIcon, SparklesIcon } from "lucide-react"
+import { ArrowLeftIcon, ArrowRightIcon, PlusIcon, SparklesIcon, Trash2Icon } from "lucide-react"
 import { toast } from "sonner"
 
 import { createBookFromWizardAction } from "@/app/actions"
@@ -81,6 +81,18 @@ export function NewBookWizard({ worlds, characters, settings, initialWorldId }: 
   const [characterIds, setCharacterIds] = React.useState<string[]>([])
   const [settingIds, setSettingIds] = React.useState<string[]>([])
 
+  const [scaffoldedCharacters, setScaffoldedCharacters] = React.useState<
+    { name: string; description: string }[]
+  >([])
+  const [scaffoldedSettings, setScaffoldedSettings] = React.useState<
+    { name: string; description: string }[]
+  >([])
+
+  const [newCharName, setNewCharName] = React.useState("")
+  const [newCharDesc, setNewCharDesc] = React.useState("")
+  const [newSettingName, setNewSettingName] = React.useState("")
+  const [newSettingDesc, setNewSettingDesc] = React.useState("")
+
   const focusGroups = React.useMemo(() => {
     const groups = new Map<string, typeof ortonGillinghamFocuses>()
     for (const focus of ortonGillinghamFocuses) {
@@ -135,6 +147,8 @@ export function NewBookWizard({ worlds, characters, settings, initialWorldId }: 
           manualVocabulary: splitFreeText(manualVocabulary),
           characterIds,
           settingIds,
+          scaffoldedCharacters,
+          scaffoldedSettings,
         }
         const result = await createBookFromWizardAction(payload)
         toast.success("Book scaffolded — refine the text in the editor")
@@ -366,67 +380,180 @@ export function NewBookWizard({ worlds, characters, settings, initialWorldId }: 
             <p className="text-sm text-muted-foreground">
               Optional. Pick existing characters and settings from{" "}
               <span className="font-medium">{selectedWorld?.name ?? "this world"}</span> to feature
-              in the story. The generator will reference them in the page text. No images are
-              created here — illustrations happen in the editor.
+              in the story. You can also scaffold new ones below. No images are created here —
+              illustrations happen in the editor.
             </p>
-            <div className="space-y-3">
-              <p className="text-sm font-medium">Characters</p>
-              {worldCharacters.length === 0 ? (
-                <p className="text-xs text-muted-foreground">
-                  No characters in this world yet. Skip this step or add them later from the world
-                  page.
-                </p>
-              ) : (
-                <div className="flex flex-wrap gap-1.5">
-                  {worldCharacters.map((character) => {
-                    const active = characterIds.includes(character.id)
-                    return (
-                      <ChipToggle
-                        key={character.id}
-                        active={active}
-                        onClick={() =>
-                          setCharacterIds((current) =>
-                            active
-                              ? current.filter((id) => id !== character.id)
-                              : [...current, character.id],
-                          )
-                        }
+
+            <div className="space-y-4">
+              <div className="space-y-3">
+                <p className="text-sm font-medium">Characters</p>
+                {worldCharacters.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5">
+                    {worldCharacters.map((character) => {
+                      const active = characterIds.includes(character.id)
+                      return (
+                        <ChipToggle
+                          key={character.id}
+                          active={active}
+                          onClick={() =>
+                            setCharacterIds((current) =>
+                              active
+                                ? current.filter((id) => id !== character.id)
+                                : [...current, character.id],
+                            )
+                          }
+                        >
+                          {character.name}
+                        </ChipToggle>
+                      )
+                    })}
+                  </div>
+                )}
+
+                {scaffoldedCharacters.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5">
+                    {scaffoldedCharacters.map((char, index) => (
+                      <Badge
+                        key={index}
+                        variant="secondary"
+                        className="flex items-center gap-1.5 rounded-full px-3 py-1 font-medium"
                       >
-                        {character.name}
-                      </ChipToggle>
-                    )
-                  })}
+                        {char.name}
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setScaffoldedCharacters((curr) => curr.filter((_, i) => i !== index))
+                          }
+                          className="rounded-full p-0.5 hover:bg-muted"
+                        >
+                          <Trash2Icon className="size-3" />
+                        </button>
+                      </Badge>
+                    ))}
+                  </div>
+                )}
+
+                <div className="grid gap-3 rounded-xl border bg-muted/20 p-4">
+                  <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                    Quick add character
+                  </p>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <Input
+                      placeholder="Name (e.g. Barnaby)"
+                      value={newCharName}
+                      onChange={(e) => setNewCharName(e.target.value)}
+                    />
+                    <Input
+                      placeholder="Description (e.g. A small fox)"
+                      value={newCharDesc}
+                      onChange={(e) => setNewCharDesc(e.target.value)}
+                    />
+                  </div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="w-fit"
+                    disabled={!newCharName.trim()}
+                    onClick={() => {
+                      setScaffoldedCharacters((curr) => [
+                        ...curr,
+                        { name: newCharName.trim(), description: newCharDesc.trim() },
+                      ])
+                      setNewCharName("")
+                      setNewCharDesc("")
+                    }}
+                  >
+                    <PlusIcon className="mr-2 size-3.5" />
+                    Add Character
+                  </Button>
                 </div>
-              )}
-            </div>
-            <div className="space-y-3">
-              <p className="text-sm font-medium">Settings</p>
-              {worldSettings.length === 0 ? (
-                <p className="text-xs text-muted-foreground">
-                  No settings in this world yet.
-                </p>
-              ) : (
-                <div className="flex flex-wrap gap-1.5">
-                  {worldSettings.map((setting) => {
-                    const active = settingIds.includes(setting.id)
-                    return (
-                      <ChipToggle
-                        key={setting.id}
-                        active={active}
-                        onClick={() =>
-                          setSettingIds((current) =>
-                            active
-                              ? current.filter((id) => id !== setting.id)
-                              : [...current, setting.id],
-                          )
-                        }
+              </div>
+
+              <div className="space-y-3">
+                <p className="text-sm font-medium">Settings</p>
+                {worldSettings.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5">
+                    {worldSettings.map((setting) => {
+                      const active = settingIds.includes(setting.id)
+                      return (
+                        <ChipToggle
+                          key={setting.id}
+                          active={active}
+                          onClick={() =>
+                            setSettingIds((current) =>
+                              active
+                                ? current.filter((id) => id !== setting.id)
+                                : [...current, setting.id],
+                            )
+                          }
+                        >
+                          {setting.name}
+                        </ChipToggle>
+                      )
+                    })}
+                  </div>
+                )}
+
+                {scaffoldedSettings.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5">
+                    {scaffoldedSettings.map((setting, index) => (
+                      <Badge
+                        key={index}
+                        variant="outline"
+                        className="flex items-center gap-1.5 rounded-full px-3 py-1 font-medium"
                       >
                         {setting.name}
-                      </ChipToggle>
-                    )
-                  })}
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setScaffoldedSettings((curr) => curr.filter((_, i) => i !== index))
+                          }
+                          className="rounded-full p-0.5 hover:bg-muted"
+                        >
+                          <Trash2Icon className="size-3" />
+                        </button>
+                      </Badge>
+                    ))}
+                  </div>
+                )}
+
+                <div className="grid gap-3 rounded-xl border bg-muted/20 p-4">
+                  <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                    Quick add setting
+                  </p>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <Input
+                      placeholder="Name (e.g. The Red Barn)"
+                      value={newSettingName}
+                      onChange={(e) => setNewSettingName(e.target.value)}
+                    />
+                    <Input
+                      placeholder="Description (e.g. A cozy place)"
+                      value={newSettingDesc}
+                      onChange={(e) => setNewSettingDesc(e.target.value)}
+                    />
+                  </div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="w-fit"
+                    disabled={!newSettingName.trim()}
+                    onClick={() => {
+                      setScaffoldedSettings((curr) => [
+                        ...curr,
+                        { name: newSettingName.trim(), description: newSettingDesc.trim() },
+                      ])
+                      setNewSettingName("")
+                      setNewSettingDesc("")
+                    }}
+                  >
+                    <PlusIcon className="mr-2 size-3.5" />
+                    Add Setting
+                  </Button>
                 </div>
-              )}
+              </div>
             </div>
           </div>
         ) : null}
@@ -477,7 +604,10 @@ export function NewBookWizard({ worlds, characters, settings, initialWorldId }: 
                 )}
               </div>
             </div>
-            {(characterIds.length > 0 || settingIds.length > 0) && (
+            {(characterIds.length > 0 ||
+              settingIds.length > 0 ||
+              scaffoldedCharacters.length > 0 ||
+              scaffoldedSettings.length > 0) && (
               <div className="rounded-xl border bg-background p-4">
                 <p className="text-xs uppercase tracking-wide text-muted-foreground">Cast</p>
                 <div className="mt-2 flex flex-wrap gap-1.5">
@@ -489,6 +619,11 @@ export function NewBookWizard({ worlds, characters, settings, initialWorldId }: 
                       </Badge>
                     ) : null
                   })}
+                  {scaffoldedCharacters.map((char, i) => (
+                    <Badge key={`sc-${i}`} variant="secondary" className="rounded-md">
+                      {char.name} (new)
+                    </Badge>
+                  ))}
                   {settingIds.map((id) => {
                     const setting = settings.find((entry) => entry.id === id)
                     return setting ? (
@@ -497,6 +632,11 @@ export function NewBookWizard({ worlds, characters, settings, initialWorldId }: 
                       </Badge>
                     ) : null
                   })}
+                  {scaffoldedSettings.map((setting, i) => (
+                    <Badge key={`ss-${i}`} variant="outline" className="rounded-md">
+                      {setting.name} (new)
+                    </Badge>
+                  ))}
                 </div>
               </div>
             )}
