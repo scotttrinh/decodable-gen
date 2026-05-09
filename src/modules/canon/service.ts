@@ -9,48 +9,32 @@ import { readGeneratedAssetFile, saveGeneratedAssetFile } from "@/modules/genera
 import type { Character, ImageGeneration, Setting } from "@/modules/canon/types"
 import type { Workspace } from "@/modules/workspace/facade"
 
+import { composeDetailedPrompt } from "@/modules/canon/prompts"
+
 function now() {
   return new Date().toISOString()
 }
 
 function buildCharacterPrompt(character: Character) {
-  return [
-    `Create a polished character reference image for "${character.name}".`,
-    "",
-    "Description:",
-    character.description.trim() || "None provided.",
-    "",
-    "Visual notes:",
-    character.visualNotes.trim() || "None provided.",
-    "",
-    "Continuity notes:",
-    character.continuityNotes.trim() || "None provided.",
-    "",
-    "Style guide:",
-    (character.styleGuide ?? "").trim() || "Soft gouache, clear silhouettes, and cozy print-friendly composition.",
-    "",
-    "Render as a single reusable reference image with clear character reads and no extraneous scene clutter.",
-  ].join("\n")
+  return composeDetailedPrompt({
+    kind: "character",
+    name: character.name,
+    description: character.description,
+    styleGuide: character.styleGuide ?? "Soft gouache, clear silhouettes, and cozy print-friendly composition.",
+    continuityNotes: character.continuityNotes,
+    visualNotes: character.visualNotes,
+  })
 }
 
 function buildSettingPrompt(setting: Setting) {
-  return [
-    `Create a polished setting reference image for "${setting.name}".`,
-    "",
-    "Description:",
-    setting.description.trim() || "None provided.",
-    "",
-    "Sensory notes:",
-    setting.sensoryNotes.trim() || "None provided.",
-    "",
-    "Continuity notes:",
-    setting.continuityNotes.trim() || "None provided.",
-    "",
-    "Style guide:",
-    (setting.styleGuide ?? "").trim() || "Soft gouache, clear silhouettes, and cozy print-friendly composition.",
-    "",
-    "Render as a single reusable reference image with clear spatial cues and readable environmental structure.",
-  ].join("\n")
+  return composeDetailedPrompt({
+    kind: "setting",
+    name: setting.name,
+    description: setting.description,
+    styleGuide: setting.styleGuide ?? "Soft gouache, clear silhouettes, and cozy print-friendly composition.",
+    continuityNotes: setting.continuityNotes,
+    visualNotes: setting.sensoryNotes,
+  })
 }
 
 function buildFallbackImage(kind: "character" | "setting", name: string, prompt: string, sourceLabel: string) {
@@ -213,10 +197,28 @@ function resolveSubject(workspace: Workspace, subjectKind: "character" | "settin
 export async function generateCharacterImage(
   workspace: Workspace,
   characterId: string,
-  options: { adjustments?: string; mode?: "generate" | "adjust" } = {},
+  options: {
+    adjustments?: string
+    mode?: "generate" | "adjust"
+    name?: string
+    description?: string
+    visualNotes?: string
+    continuityNotes?: string
+    styleGuide?: string
+  } = {},
 ) {
   const character = resolveSubject(workspace, "character", characterId) as Character
-  const prompt = buildCharacterPrompt(character)
+  const prompt = composeDetailedPrompt({
+    kind: "character",
+    name: options.name ?? character.name,
+    description: options.description ?? character.description,
+    styleGuide:
+      options.styleGuide ??
+      character.styleGuide ??
+      "Soft gouache, clear silhouettes, and cozy print-friendly composition.",
+    continuityNotes: options.continuityNotes ?? character.continuityNotes,
+    visualNotes: options.visualNotes ?? character.visualNotes,
+  })
   const target: AssetImageModelTarget = "asset-character"
   const previousGeneration =
     options.mode === "adjust" && character.latestImageGenerationId
@@ -242,17 +244,28 @@ export async function generateCharacterImage(
     mediaType = result.image.mediaType
   } catch {
     source = "local-fallback"
-    generatedImageBytes = buildFallbackImage("character", character.name, prompt, "Fallback character preview")
+    generatedImageBytes = buildFallbackImage(
+      "character",
+      options.name ?? character.name,
+      prompt,
+      "Fallback character preview",
+    )
     mediaType = "image/svg+xml"
   }
 
   if (!generatedImageBytes) {
-    generatedImageBytes = buildFallbackImage("character", character.name, prompt, "Fallback character preview")
+    generatedImageBytes = buildFallbackImage(
+      "character",
+      options.name ?? character.name,
+      prompt,
+      "Fallback character preview",
+    )
     mediaType = "image/svg+xml"
   }
 
   const savedImage =
-    generatedImageBytes && saveGeneratedAssetFile({
+    generatedImageBytes &&
+    saveGeneratedAssetFile({
       worldId: character.worldId,
       kind: "character",
       projectId: character.id,
@@ -285,10 +298,28 @@ export async function generateCharacterImage(
 export async function generateSettingImage(
   workspace: Workspace,
   settingId: string,
-  options: { adjustments?: string; mode?: "generate" | "adjust" } = {},
+  options: {
+    adjustments?: string
+    mode?: "generate" | "adjust"
+    name?: string
+    description?: string
+    sensoryNotes?: string
+    continuityNotes?: string
+    styleGuide?: string
+  } = {},
 ) {
   const setting = resolveSubject(workspace, "setting", settingId) as Setting
-  const prompt = buildSettingPrompt(setting)
+  const prompt = composeDetailedPrompt({
+    kind: "setting",
+    name: options.name ?? setting.name,
+    description: options.description ?? setting.description,
+    styleGuide:
+      options.styleGuide ??
+      setting.styleGuide ??
+      "Soft gouache, clear silhouettes, and cozy print-friendly composition.",
+    continuityNotes: options.continuityNotes ?? setting.continuityNotes,
+    visualNotes: options.sensoryNotes ?? setting.sensoryNotes,
+  })
   const target: AssetImageModelTarget = "asset-setting"
   const previousGeneration =
     options.mode === "adjust" && setting.latestImageGenerationId
@@ -314,17 +345,28 @@ export async function generateSettingImage(
     mediaType = result.image.mediaType
   } catch {
     source = "local-fallback"
-    generatedImageBytes = buildFallbackImage("setting", setting.name, prompt, "Fallback setting preview")
+    generatedImageBytes = buildFallbackImage(
+      "setting",
+      options.name ?? setting.name,
+      prompt,
+      "Fallback setting preview",
+    )
     mediaType = "image/svg+xml"
   }
 
   if (!generatedImageBytes) {
-    generatedImageBytes = buildFallbackImage("setting", setting.name, prompt, "Fallback setting preview")
+    generatedImageBytes = buildFallbackImage(
+      "setting",
+      options.name ?? setting.name,
+      prompt,
+      "Fallback setting preview",
+    )
     mediaType = "image/svg+xml"
   }
 
   const savedImage =
-    generatedImageBytes && saveGeneratedAssetFile({
+    generatedImageBytes &&
+    saveGeneratedAssetFile({
       worldId: setting.worldId,
       kind: "setting",
       projectId: setting.id,

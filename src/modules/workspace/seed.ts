@@ -2,12 +2,104 @@ import type { World } from "@/modules/world/types"
 import type { Book, Draft, Page, Version } from "@/modules/book/types"
 import type { Character, Setting } from "@/modules/canon/types"
 import type { Workspace } from "@/modules/workspace/facade"
+import type { Style } from "@/modules/style/types"
 
 export function seedWorkspace(workspace: Workspace) {
   const now = new Date().toISOString()
   const worldId = "world-little-lantern"
   const bookId = "book-little-lantern"
   const draftId = "draft-little-lantern"
+
+  const styles: Style[] = [
+    {
+      id: "style-soft-watercolor",
+      name: "Soft Watercolor & Pencil",
+      description: "Dreamlike and gentle atmosphere for children's books.",
+      promptSnippet: "Soft watercolor washes with delicate pencil outlines, dreamlike and gentle atmosphere.",
+      createdAt: now,
+      updatedAt: now,
+    },
+    {
+      id: "style-digital-gouache",
+      name: "Vibrant Digital Gouache",
+      description: "Rich textures and bold colors with clean shapes.",
+      promptSnippet: "Rich, opaque digital gouache textures with bold colors and clean, simplified shapes.",
+      createdAt: now,
+      updatedAt: now,
+    },
+    {
+      id: "style-pen-ink",
+      name: "Classic Pen & Ink",
+      description: "Nostalgic, classic storybook feel.",
+      promptSnippet: "Traditional pen and ink style with detailed cross-hatching and a nostalgic, classic storybook feel.",
+      createdAt: now,
+      updatedAt: now,
+    },
+    {
+      id: "style-vector",
+      name: "Minimalist Vector Art",
+      description: "Modern geometric aesthetic with high contrast.",
+      promptSnippet: "Clean, flat vector illustrations with a modern geometric aesthetic and high-contrast color palettes.",
+      createdAt: now,
+      updatedAt: now,
+    },
+    {
+      id: "style-papercut",
+      name: "Papercut Collage",
+      description: "Tactile, handmade 3D appearance.",
+      promptSnippet: "Stylized papercut layers with visible shadows and textures, giving a tactile, handmade 3D appearance.",
+      createdAt: now,
+      updatedAt: now,
+    },
+    {
+      id: "style-charcoal",
+      name: "Whimsical Charcoal & Pastel",
+      description: "Energetic and playful smudged lines.",
+      promptSnippet: "Soft, smudged charcoal lines combined with bright pastel accents, energetic and playful.",
+      createdAt: now,
+      updatedAt: now,
+    },
+    {
+      id: "style-retro",
+      name: "Retro 1950s Storybook",
+      description: "Mid-century modern illustration style.",
+      promptSnippet: "Mid-century modern illustration style with limited color palettes, textured overlays, and expressive characters.",
+      createdAt: now,
+      updatedAt: now,
+    },
+    {
+      id: "style-oil",
+      name: "Nostalgic Oil Painting",
+      description: "Timeless fine-art quality with visible brushstrokes.",
+      promptSnippet: "Classic oil painting style with visible brushstrokes, rich lighting, and a timeless, fine-art quality.",
+      createdAt: now,
+      updatedAt: now,
+    },
+    {
+      id: "style-storybook-warm",
+      name: "Storybook Warmth",
+      description: "Soft gouache and colored-pencil illustration with warm edges.",
+      promptSnippet: "Soft gouache and colored-pencil illustration with warm edges, clear silhouettes, tactile paper grain, and restrained highlights. Keep the world approachable, readable, and print-friendly.",
+      createdAt: now,
+      updatedAt: now,
+    },
+    {
+      id: "style-editorial-clean",
+      name: "Editorial Clean",
+      description: "Crisp editorial illustration with disciplined line work.",
+      promptSnippet: "Crisp editorial illustration with disciplined line work, balanced negative space, flat color blocking, and subtle texture. Prioritize shape clarity and compositional discipline.",
+      createdAt: now,
+      updatedAt: now,
+    },
+    {
+      id: "style-nocturne-theatrical",
+      name: "Nocturne Theatrical",
+      description: "Moody theatrical illustration with deep shadows.",
+      promptSnippet: "Moody theatrical illustration with deep shadows, luminous accents, and gentle atmospheric depth. Keep contrast controlled so the sheet still reads clearly at thumbnail size.",
+      createdAt: now,
+      updatedAt: now,
+    },
+  ]
 
   const pages: Page[] = [
     {
@@ -260,5 +352,6 @@ export function seedWorkspace(workspace: Workspace) {
   for (const page of pages) workspace.pages.upsert(page)
   for (const character of characters) workspace.characters.upsert(character)
   for (const setting of settings) workspace.settings.upsert(setting)
+  for (const style of styles) workspace.styles.upsert(style)
   workspace.versions.upsert(version)
 }

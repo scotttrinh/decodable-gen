@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { BookTextIcon, Layers3Icon, SparklesIcon } from "lucide-react"
+import { BookTextIcon, Layers3Icon, PaletteIcon, SparklesIcon } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 
@@ -18,6 +18,12 @@ const navigation = [
     label: "Books",
     description: "Browse and edit stories",
     icon: BookTextIcon,
+  },
+  {
+    href: "/styles",
+    label: "Styles",
+    description: "Manage illustration style presets",
+    icon: PaletteIcon,
   },
 ] as const
 

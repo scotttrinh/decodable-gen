@@ -31,7 +31,48 @@ import {
   setCharacterReferenceImage,
   setSettingReferenceImage,
 } from "@/modules/canon/service"
+import {
+  createStyle,
+  updateStyle,
+} from "@/modules/style/service"
 import { runGenerationStep, runWizardPipeline } from "@/modules/generation/service"
+
+const styleFormSchema = z.object({
+  styleId: z.string().optional(),
+  name: z.string().min(1),
+  description: z.string(),
+  promptSnippet: z.string().min(1),
+  imageUrl: z.string().url().optional().or(z.literal("")),
+})
+
+export async function createStyleAction(input: unknown) {
+  const ws = getWorkspace()
+  const parsed = styleFormSchema.parse(input)
+  const style = createStyle(ws, {
+    name: parsed.name,
+    description: parsed.description,
+    promptSnippet: parsed.promptSnippet,
+    imageUrl: parsed.imageUrl || undefined,
+  })
+  revalidatePath("/")
+  revalidatePath("/styles")
+  return style
+}
+
+export async function saveStyleAction(input: unknown) {
+  const ws = getWorkspace()
+  const parsed = styleFormSchema.parse(input)
+  if (!parsed.styleId) throw new Error("Style ID is required for update")
+  const style = updateStyle(ws, parsed.styleId, {
+    name: parsed.name,
+    description: parsed.description,
+    promptSnippet: parsed.promptSnippet,
+    imageUrl: parsed.imageUrl || undefined,
+  })
+  revalidatePath("/")
+  revalidatePath("/styles")
+  return style
+}
 import { resolveOgFocusPhonics } from "@/modules/book/og-focuses"
 
 const bookFormSchema = z.object({
@@ -347,6 +388,11 @@ export async function generateCharacterImageAction(input: {
   characterId: string
   adjustments?: string
   mode?: "generate" | "adjust"
+  name?: string
+  description?: string
+  visualNotes?: string
+  continuityNotes?: string
+  styleGuide?: string
 }) {
   const ws = getWorkspace()
   const updated = await generateCharacterImage(ws, input.characterId, input)
@@ -361,6 +407,11 @@ export async function generateSettingImageAction(input: {
   settingId: string
   adjustments?: string
   mode?: "generate" | "adjust"
+  name?: string
+  description?: string
+  sensoryNotes?: string
+  continuityNotes?: string
+  styleGuide?: string
 }) {
   const ws = getWorkspace()
   const updated = await generateSettingImage(ws, input.settingId, input)

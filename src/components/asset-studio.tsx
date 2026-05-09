@@ -15,6 +15,14 @@ import {
 import { toast } from "sonner"
 
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectSeparator,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
+import {
   createCharacterAction,
   createSettingAction,
   generateCharacterImageAction,
@@ -153,12 +161,22 @@ function AssetEditorPane({
           characterId: selectedSubject.id,
           mode,
           adjustments: editor.adjustments,
+          name: editor.name,
+          description: editor.description,
+          visualNotes: editor.visualNotes,
+          continuityNotes: editor.continuityNotes,
+          styleGuide: editor.styleGuide,
         })
       } else {
         await generateSettingImageAction({
           settingId: selectedSubject.id,
           mode,
           adjustments: editor.adjustments,
+          name: editor.name,
+          description: editor.description,
+          sensoryNotes: editor.sensoryNotes,
+          continuityNotes: editor.continuityNotes,
+          styleGuide: editor.styleGuide,
         })
       }
       toast.success(mode === "adjust" ? "Image adjusted" : "Image generated")
@@ -293,7 +311,34 @@ function AssetEditorPane({
                 />
               </label>
               <label className="flex min-w-0 flex-col gap-1.5 text-sm">
-                <span className="font-medium">Style Guide</span>
+                <div className="flex items-center justify-between">
+                  <span className="font-medium">Style Guide</span>
+                  <Select
+                    value=""
+                    onValueChange={(value) => {
+                      setEditor((state) => ({ ...state, styleGuide: value }))
+                    }}
+                  >
+                    <SelectTrigger className="h-8 w-fit border-none bg-transparent p-0 text-xs font-normal text-muted-foreground hover:text-foreground focus:ring-0">
+                      <SelectValue placeholder="Preset Styles" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {selectedWorld.styleGuide && (
+                        <>
+                          <SelectItem value={selectedWorld.styleGuide}>
+                            World Style (Current)
+                          </SelectItem>
+                          <SelectSeparator />
+                        </>
+                      )}
+                      {workspace.styles.map((style) => (
+                        <SelectItem key={style.id} value={style.promptSnippet}>
+                          {style.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
                 <Textarea
                   value={editor.styleGuide}
                   rows={3}

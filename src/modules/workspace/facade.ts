@@ -4,6 +4,7 @@ import type { World } from "@/modules/world/types"
 import type { Book, Draft, Page, Version, BookSnapshot } from "@/modules/book/types"
 import type { Character, ImageGeneration, Setting } from "@/modules/canon/types"
 import type { GenerationJob, Illustration } from "@/modules/generation/types"
+import type { Style } from "@/modules/style/types"
 
 import {
   createWorldRepository,
@@ -33,6 +34,10 @@ import {
   type GenerationJobRepository,
   type IllustrationRepository,
 } from "@/modules/generation/repository"
+import {
+  createStyleRepository,
+  type StyleRepository,
+} from "@/modules/style/repository"
 
 import type { BookWorkspaceView, WorkspaceSnapshot } from "@/modules/workspace/types"
 import { seedWorkspace } from "@/modules/workspace/seed"
@@ -48,7 +53,8 @@ export interface Workspace {
   imageGenerations: ImageGenerationRepository
   illustrations: IllustrationRepository
   generationJobs: GenerationJobRepository
-  ensureSeeded(): void
+  styles: StyleRepository
+  ensureSeeded(force?: boolean): void
   snapshot(): WorkspaceSnapshot
   view(selectedBookId?: string): BookWorkspaceView
   bookSnapshot(bookId: string): BookSnapshot | undefined
@@ -77,10 +83,11 @@ export function createWorkspace(adapter: PersistenceAdapter): Workspace {
     imageGenerations: createImageGenerationRepository(adapter),
     illustrations: createIllustrationRepository(adapter),
     generationJobs: createGenerationJobRepository(adapter),
+    styles: createStyleRepository(adapter),
   }
 
-  function ensureSeeded() {
-    adapter.ensureSeeded(() => seedWorkspace(workspace))
+  function ensureSeeded(force = false) {
+    adapter.ensureSeeded(() => seedWorkspace(workspace), force)
   }
 
   function snapshot(): WorkspaceSnapshot {
@@ -99,6 +106,7 @@ export function createWorkspace(adapter: PersistenceAdapter): Workspace {
       imageGenerations: repos.imageGenerations.findAll(),
       illustrations: repos.illustrations.findAll(),
       generationJobs: repos.generationJobs.findAll(),
+      styles: repos.styles.findAll(),
     }
   }
 
@@ -166,4 +174,5 @@ export type {
   Setting,
   GenerationJob,
   Illustration,
+  Style,
 }

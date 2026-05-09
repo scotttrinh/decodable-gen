@@ -164,18 +164,22 @@ export function createJsonlAdapter(
     const index = readIndex()
     index.updatedAt = new Date().toISOString()
     index.latestByEntityKey[`${record.entityType}:${record.entityId}`] = record.revision
+    if (!index.entityIdsByType[record.entityType]) {
+      index.entityIdsByType[record.entityType] = []
+    }
     const ids = index.entityIdsByType[record.entityType]
     if (!ids.includes(record.entityId)) ids.push(record.entityId)
     writeIndex(index)
     return record
   }
 
-  function ensureSeeded(seed: () => void) {
+  function ensureSeeded(seed: () => void, force = false) {
     ensureDataDir()
-    if (!existsSync(recordsPath) || readFileSync(recordsPath, "utf8").trim() === "") {
+    if (force || !existsSync(recordsPath) || readFileSync(recordsPath, "utf8").trim() === "") {
       seed()
     }
   }
+
 
   return {
     readRecords,

@@ -15,6 +15,13 @@ import {
 import { toast } from "sonner"
 
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
+import {
   createCharacterAction,
   createSettingAction,
   saveWorldAction,
@@ -277,7 +284,26 @@ export function WorldHome({ workspace, worldId }: WorldHomeProps) {
                 </label>
               </div>
               <label className="flex min-w-0 flex-col gap-1.5 text-sm">
-                <span className="font-medium">Style Guide</span>
+                <div className="flex items-center justify-between">
+                  <span className="font-medium">Style Guide</span>
+                  <Select
+                    value=""
+                    onValueChange={(value) => {
+                      setFormState((state) => ({ ...state, styleGuide: value }))
+                    }}
+                  >
+                    <SelectTrigger className="h-8 w-fit border-none bg-transparent p-0 text-xs font-normal text-muted-foreground hover:text-foreground focus:ring-0">
+                      <SelectValue placeholder="Preset Styles" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {workspace.styles.map((style) => (
+                        <SelectItem key={style.id} value={style.promptSnippet}>
+                          {style.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
                 <Textarea
                   name="styleGuide"
                   rows={3}

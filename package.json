@@ -11,7 +11,8 @@
     "migrate:status": "tsx scripts/migrate.ts status",
     "migrate:up": "tsx scripts/migrate.ts up",
     "migrate:down": "tsx scripts/migrate.ts down",
-    "migrate:create": "tsx scripts/migrate.ts create"
+    "migrate:create": "tsx scripts/migrate.ts create",
+    "migrate:seed": "pnpm migrate:up && tsx scripts/seed.ts"
   },
   "dependencies": {
     "@ai-sdk/vercel": "^2.0.49",
