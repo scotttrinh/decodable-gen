@@ -27,8 +27,10 @@ vi.mock("ai", () => ({
 
 import {
   getAssetImageModel,
+  getAssetLanguageModel,
   getGatewayApiKey,
   getGenerationModelId,
+  isMultimodalImageModel,
 } from "@/lib/ai-config"
 
 beforeEach(() => {
@@ -36,6 +38,22 @@ beforeEach(() => {
 })
 
 describe("ai config", () => {
+  it("detects multimodal gemini models correctly", () => {
+    expect(isMultimodalImageModel("google/gemini-3.1-flash-image-preview")).toBe(true)
+    expect(isMultimodalImageModel("openai/gpt-5.4-mini")).toBe(false)
+  })
+
+  it("uses the gateway language model factory for multimodal asset images", () => {
+    const model = getAssetLanguageModel("page-illustration", {
+      AI_GATEWAY_API_KEY: "gateway-key",
+      AI_MODEL_PAGE_ILLUSTRATION: "google/gemini-3.1-flash-image-preview",
+    })
+
+    expect(aiMocks.createGateway).toHaveBeenCalledWith({ apiKey: "gateway-key" })
+    expect(aiMocks.createGatewayProvider.languageModel).toHaveBeenCalledWith("google/gemini-3.1-flash-image-preview")
+    expect(model).toEqual({ kind: "language-model" })
+  })
+
   it("uses the gateway image model factory for asset images", () => {
     const model = getAssetImageModel("asset-character", {
       AI_GATEWAY_API_KEY: "gateway-key",

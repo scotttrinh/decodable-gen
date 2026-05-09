@@ -1,11 +1,17 @@
-import { generateImage } from "ai"
+import { generateImage, generateText } from "ai"
 
 import {
   getAssetImageModel,
   getAssetImageModelId,
+  getAssetLanguageModel,
+  isMultimodalImageModel,
   type AssetImageModelTarget,
 } from "@/lib/ai-config"
-import { readGeneratedAssetFile, saveGeneratedAssetFile } from "@/modules/generation/assets-fs"
+import {
+  guessMediaTypeFromPath,
+  readGeneratedAssetFile,
+  saveGeneratedAssetFile,
+} from "@/modules/generation/assets-fs"
 import type { Character, ImageGeneration, Setting } from "@/modules/canon/types"
 import type { Workspace } from "@/modules/workspace/facade"
 
@@ -201,21 +207,66 @@ export async function generateCharacterImage(
   let generatedImageBytes: Uint8Array | undefined
   let mediaType = "image/png"
   let source: ImageGeneration["source"] = "ai-gateway"
+
+  const modelId = getAssetImageModelId(target)
+
   try {
-    const result = await generateImage({
-      model: getAssetImageModel(target),
-      prompt:
+    if (isMultimodalImageModel(modelId)) {
+      const adjustmentText = options.adjustments?.trim() ? `\n\nAdjustment notes:\n${options.adjustments.trim()}` : ""
+      const fullPrompt = `${prompt}${adjustmentText}`.trim()
+      const previousImage =
         options.mode === "adjust" && previousGeneration?.imagePath
-          ? {
-              images: [readGeneratedAssetFile(previousGeneration.imagePath)?.bytes ?? new Uint8Array()],
-              text: `${prompt}\n\nAdjustment notes:\n${options.adjustments?.trim() || ""}`,
-            }
-          : `${prompt}\n\nAdjustment notes:\n${options.adjustments?.trim() || ""}`.trim(),
-      aspectRatio: "4:5",
-    })
-    generatedImageBytes = result.image.uint8Array
-    mediaType = result.image.mediaType
-  } catch {
+          ? readGeneratedAssetFile(previousGeneration.imagePath)
+          : undefined
+
+      const result = await generateText({
+        model: getAssetLanguageModel(target),
+        messages: [
+          {
+            role: "user",
+            content: previousImage
+              ? [
+                  { type: "text", text: fullPrompt },
+                  {
+                    type: "image",
+                    image: previousImage.bytes,
+                    mediaType:
+                      previousGeneration?.mediaType ?? guessMediaTypeFromPath(previousImage.filePath),
+                  },
+                ]
+              : fullPrompt,
+          },
+        ],
+        providerOptions: {
+          google: {
+            responseModalities: ["TEXT", "IMAGE"],
+            thinkingConfig: { thinkingLevel: "high" },
+          },
+        },
+      })
+      const imageFile = result.files?.find((f) => f.mediaType?.startsWith("image/"))
+      if (imageFile) {
+        generatedImageBytes = imageFile.uint8Array
+        mediaType = imageFile.mediaType
+      }
+    } else {
+      const result = await generateImage({
+        model: getAssetImageModel(target),
+        prompt:
+          options.mode === "adjust" && previousGeneration?.imagePath
+            ? {
+                images: [readGeneratedAssetFile(previousGeneration.imagePath)?.bytes ?? new Uint8Array()],
+                text: `${prompt}\n\nAdjustment notes:\n${options.adjustments?.trim() || ""}`,
+              }
+            : `${prompt}\n\nAdjustment notes:\n${options.adjustments?.trim() || ""}`.trim(),
+        aspectRatio: "4:5",
+        size: "1920x2400",
+      })
+      generatedImageBytes = result.image.uint8Array
+      mediaType = result.image.mediaType
+    }
+  } catch (error) {
+    console.error("[generateCharacterImage] failed:", error)
     source = "local-fallback"
     generatedImageBytes = buildFallbackImage(
       "character",
@@ -301,21 +352,66 @@ export async function generateSettingImage(
   let generatedImageBytes: Uint8Array | undefined
   let mediaType = "image/png"
   let source: ImageGeneration["source"] = "ai-gateway"
+
+  const modelId = getAssetImageModelId(target)
+
   try {
-    const result = await generateImage({
-      model: getAssetImageModel(target),
-      prompt:
+    if (isMultimodalImageModel(modelId)) {
+      const adjustmentText = options.adjustments?.trim() ? `\n\nAdjustment notes:\n${options.adjustments.trim()}` : ""
+      const fullPrompt = `${prompt}${adjustmentText}`.trim()
+      const previousImage =
         options.mode === "adjust" && previousGeneration?.imagePath
-          ? {
-              images: [readGeneratedAssetFile(previousGeneration.imagePath)?.bytes ?? new Uint8Array()],
-              text: `${prompt}\n\nAdjustment notes:\n${options.adjustments?.trim() || ""}`,
-            }
-          : `${prompt}\n\nAdjustment notes:\n${options.adjustments?.trim() || ""}`.trim(),
-      aspectRatio: "16:9",
-    })
-    generatedImageBytes = result.image.uint8Array
-    mediaType = result.image.mediaType
-  } catch {
+          ? readGeneratedAssetFile(previousGeneration.imagePath)
+          : undefined
+
+      const result = await generateText({
+        model: getAssetLanguageModel(target),
+        messages: [
+          {
+            role: "user",
+            content: previousImage
+              ? [
+                  { type: "text", text: fullPrompt },
+                  {
+                    type: "image",
+                    image: previousImage.bytes,
+                    mediaType:
+                      previousGeneration?.mediaType ?? guessMediaTypeFromPath(previousImage.filePath),
+                  },
+                ]
+              : fullPrompt,
+          },
+        ],
+        providerOptions: {
+          google: {
+            responseModalities: ["TEXT", "IMAGE"],
+            thinkingConfig: { thinkingLevel: "high" },
+          },
+        },
+      })
+      const imageFile = result.files?.find((f) => f.mediaType?.startsWith("image/"))
+      if (imageFile) {
+        generatedImageBytes = imageFile.uint8Array
+        mediaType = imageFile.mediaType
+      }
+    } else {
+      const result = await generateImage({
+        model: getAssetImageModel(target),
+        prompt:
+          options.mode === "adjust" && previousGeneration?.imagePath
+            ? {
+                images: [readGeneratedAssetFile(previousGeneration.imagePath)?.bytes ?? new Uint8Array()],
+                text: `${prompt}\n\nAdjustment notes:\n${options.adjustments?.trim() || ""}`,
+              }
+            : `${prompt}\n\nAdjustment notes:\n${options.adjustments?.trim() || ""}`.trim(),
+        aspectRatio: "16:9",
+        size: "2560x1440",
+      })
+      generatedImageBytes = result.image.uint8Array
+      mediaType = result.image.mediaType
+    }
+  } catch (error) {
+    console.error("[generateSettingImage] failed:", error)
     source = "local-fallback"
     generatedImageBytes = buildFallbackImage(
       "setting",

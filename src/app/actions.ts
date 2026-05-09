@@ -36,6 +36,7 @@ import {
   updateStyle,
 } from "@/modules/style/service"
 import { runGenerationStep, runWizardPipeline } from "@/modules/generation/service"
+import { generatePageIllustration } from "@/modules/generation/page-illustration"
 
 const styleFormSchema = z.object({
   styleId: z.string().optional(),
@@ -116,6 +117,7 @@ const pageFormSchema = z.object({
   vocabulary: z.string(),
   characterIds: z.array(z.string()),
   settingIds: z.array(z.string()),
+  settingDescription: z.string().optional(),
 })
 
 function splitList(value: string) {
@@ -174,6 +176,7 @@ export async function savePageAction(formData: unknown) {
     vocabulary: splitList(parsed.vocabulary),
     characterIds: parsed.characterIds,
     settingIds: parsed.settingIds,
+    settingDescription: parsed.settingDescription,
   })
   updateBook(ws, parsed.bookId, (book) => ({
     ...book,
@@ -188,6 +191,24 @@ export async function savePageAction(formData: unknown) {
   }
   revalidatePath(`/books/${parsed.bookId}`)
   revalidatePath(`/books/${parsed.bookId}/reader`)
+  revalidatePath(`/books/${parsed.bookId}/pages/${parsed.pageId}`)
+  return { ok: true }
+}
+
+const pageIllustrationActionSchema = z.object({
+  bookId: z.string(),
+  pageId: z.string(),
+  prompt: z.string().optional(),
+})
+
+export async function generatePageIllustrationAction(input: unknown) {
+  const ws = getWorkspace()
+  const parsed = pageIllustrationActionSchema.parse(input)
+  await generatePageIllustration(ws, parsed.pageId, parsed.bookId, {
+    prompt: parsed.prompt,
+  })
+  revalidatePath(`/books/${parsed.bookId}`)
+  revalidatePath(`/books/${parsed.bookId}/pages/${parsed.pageId}`)
   return { ok: true }
 }
 

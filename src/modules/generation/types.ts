@@ -21,6 +21,10 @@ export const illustrationSchema = z.object({
   pageId: z.string(),
   prompt: z.string(),
   assetUrl: z.string().optional(),
+  imagePath: z.string().optional(),
+  mediaType: z.string().optional(),
+  model: z.string().default(""),
+  source: z.enum(["ai-gateway", "local-fallback"]).optional(),
   status: z.enum(["queued", "generated"]),
   updatedAt: isoTimestampSchema,
 })

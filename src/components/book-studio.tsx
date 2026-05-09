@@ -23,10 +23,9 @@ import {
   SparklesIcon,
 } from "lucide-react"
 
-import { createVersionAction, generateStepAction, lockVersionAction, restoreVersionAction, saveBookDraftAction, savePageAction } from "@/app/actions"
+import { createVersionAction, generateStepAction, lockVersionAction, restoreVersionAction, saveBookDraftAction } from "@/app/actions"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
@@ -37,7 +36,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Textarea } from "@/components/ui/textarea"
 import { toast } from "sonner"
 import type { BookWorkspaceView as BookWorkspace } from "@/modules/workspace/types"
-import type { Page, Version } from "@/modules/book/types"
+import type { Version } from "@/modules/book/types"
 import type { GenerationStep } from "@/modules/generation/types"
 import { getReadingOrderPages } from "@/lib/booklet"
 
@@ -83,7 +82,6 @@ export function BookStudio({ workspace, selectedBookId }: BookStudioProps) {
     : []
 
   const [isPending, startTransition] = React.useTransition()
-  const [pageEditor, setPageEditor] = React.useState<Page | null>(selectedPages[0] ?? null)
   const [versionLabel, setVersionLabel] = React.useState("Release candidate")
   const [formState, setFormState] = React.useState({
     title: selectedBook?.title ?? "",
@@ -99,8 +97,6 @@ export function BookStudio({ workspace, selectedBookId }: BookStudioProps) {
   })
 
   React.useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setPageEditor(selectedPages[0] ?? null)
     setFormState({
       title: selectedBook?.title ?? "",
       subtitle: selectedBook?.subtitle ?? "",
@@ -136,24 +132,6 @@ export function BookStudio({ workspace, selectedBookId }: BookStudioProps) {
         ...formState,
       })
       toast.success("Draft saved")
-      router.refresh()
-    })
-  }
-
-  const submitPage = (page: Page) => {
-    startTransition(async () => {
-      await savePageAction({
-        bookId: selectedBook.id,
-        pageId: page.id,
-        title: page.title,
-        text: page.text,
-        illustrationPrompt: page.illustrationPrompt,
-        phonics: page.phonics.join(", "),
-        vocabulary: page.vocabulary.join(", "),
-        characterIds: page.characterIds,
-        settingIds: page.settingIds,
-      })
-      toast.success("Page saved")
       router.refresh()
     })
   }
@@ -412,8 +390,7 @@ export function BookStudio({ workspace, selectedBookId }: BookStudioProps) {
                   </TableHeader>
                   <TableBody>
 	                    {selectedPages.map((page) => {
-	                      const editablePage = pageEditor?.id === page.id ? pageEditor : page
-	                      return (
+	            	                      return (
 	                        <TableRow key={page.id}>
                           <TableCell className="align-top">
                             <div className="font-medium">{page.title}</div>
@@ -426,137 +403,13 @@ export function BookStudio({ workspace, selectedBookId }: BookStudioProps) {
                             <div>{page.characterIds.length} characters</div>
                             <div>{page.settingIds.length} settings</div>
                           </TableCell>
-	                          <TableCell className="align-top text-right">
-	                            <Dialog>
-	                            <DialogTrigger
-	                              className="inline-flex h-8 items-center rounded-xl border border-border bg-background px-3 text-sm font-medium transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
-	                              onClick={() => {
-                                setPageEditor(page)
-                              }}
+                          <TableCell className="align-top text-right">
+                            <Link
+                              href={`/books/${selectedBook.id}/pages/${page.id}`}
+                              className="inline-flex h-8 items-center rounded-xl border border-border bg-background px-3 text-sm font-medium transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
                             >
-                              Edit
-                            </DialogTrigger>
-	                              <DialogContent className="max-w-2xl">
-	                                <DialogHeader>
-	                                  <DialogTitle>Edit Page {page.order}</DialogTitle>
-	                                  <DialogDescription>Update the text, illustration prompt, and page-specific world assets without changing the canonical order.</DialogDescription>
-	                                </DialogHeader>
-	                                <div className="grid gap-3">
-	                                  <label className="space-y-1 text-sm">
-	                                    <span className="font-medium">Title</span>
-	                                    <Input
-	                                      value={editablePage.title}
-	                                      onChange={(event) =>
-	                                        setPageEditor((current) =>
-	                                          current && current.id === page.id
-	                                            ? { ...current, title: event.target.value }
-	                                            : { ...page, title: event.target.value },
-	                                        )
-	                                      }
-	                                    />
-	                                  </label>
-	                                  <label className="space-y-1 text-sm">
-	                                    <span className="font-medium">Text</span>
-	                                    <Textarea
-	                                      value={editablePage.text}
-	                                      rows={4}
-	                                      onChange={(event) =>
-	                                        setPageEditor((current) =>
-	                                          current && current.id === page.id
-	                                            ? { ...current, text: event.target.value }
-	                                            : { ...page, text: event.target.value },
-	                                        )
-	                                      }
-	                                    />
-	                                  </label>
-	                                  <label className="space-y-1 text-sm">
-	                                    <span className="font-medium">Illustration Prompt</span>
-	                                    <Textarea
-	                                      value={editablePage.illustrationPrompt}
-	                                      rows={3}
-	                                      onChange={(event) =>
-	                                        setPageEditor((current) =>
-	                                          current && current.id === page.id
-	                                            ? { ...current, illustrationPrompt: event.target.value }
-	                                            : { ...page, illustrationPrompt: event.target.value },
-	                                        )
-	                                      }
-	                                    />
-	                                  </label>
-	                                  <div className="grid gap-3 lg:grid-cols-2">
-	                                    <div className="space-y-2">
-	                                      <p className="text-sm font-medium">Characters used on this page</p>
-	                                      <div className="flex flex-wrap gap-2">
-	                                        {selectedCharacters.map((character) => {
-	                                          const isSelected = editablePage.characterIds.includes(character.id)
-	                                          return (
-	                                            <Button
-	                                              key={character.id}
-	                                              type="button"
-	                                              variant={isSelected ? "default" : "outline"}
-	                                              size="sm"
-	                                              className="rounded-full"
-	                                              onClick={() =>
-	                                                setPageEditor((current) => {
-	                                                  const next = current && current.id === page.id ? current : page
-	                                                  const nextIds = isSelected
-	                                                    ? next.characterIds.filter((id) => id !== character.id)
-	                                                    : [...next.characterIds, character.id]
-	                                                  return current && current.id === page.id
-	                                                    ? { ...current, characterIds: nextIds }
-	                                                    : { ...page, characterIds: nextIds }
-	                                                })
-	                                              }
-	                                            >
-	                                              {character.name}
-	                                            </Button>
-	                                          )
-	                                        })}
-	                                      </div>
-	                                    </div>
-	                                    <div className="space-y-2">
-	                                      <p className="text-sm font-medium">Settings used on this page</p>
-	                                      <div className="flex flex-wrap gap-2">
-	                                        {selectedSettings.map((setting) => {
-	                                          const isSelected = editablePage.settingIds.includes(setting.id)
-	                                          return (
-	                                            <Button
-	                                              key={setting.id}
-	                                              type="button"
-	                                              variant={isSelected ? "default" : "outline"}
-	                                              size="sm"
-	                                              className="rounded-full"
-	                                              onClick={() =>
-	                                                setPageEditor((current) => {
-	                                                  const next = current && current.id === page.id ? current : page
-	                                                  const nextIds = isSelected
-	                                                    ? next.settingIds.filter((id) => id !== setting.id)
-	                                                    : [...next.settingIds, setting.id]
-	                                                  return current && current.id === page.id
-	                                                    ? { ...current, settingIds: nextIds }
-	                                                    : { ...page, settingIds: nextIds }
-	                                                })
-	                                              }
-	                                            >
-	                                              {setting.name}
-	                                            </Button>
-	                                          )
-	                                        })}
-	                                      </div>
-	                                    </div>
-	                                  </div>
-	                                </div>
-	                                <DialogFooter>
-	                                  <Button
-	                                    variant="outline"
-	                                    onClick={() => submitPage(editablePage)}
-	                                    disabled={isPending}
-	                                  >
-	                                    Save Page
-                                  </Button>
-                                </DialogFooter>
-                              </DialogContent>
-                            </Dialog>
+                              Studio
+                            </Link>
                           </TableCell>
                         </TableRow>
                       )

@@ -354,6 +354,7 @@ export async function runGenerationStep(
           worldId: snapshot.book.worldId,
           pageId: page.id,
           prompt: page.illustrationPrompt,
+          model: "",
           status: "generated" as const,
         })),
       },
