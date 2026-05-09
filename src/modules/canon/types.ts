@@ -7,6 +7,7 @@ export const characterSchema = z.object({
   worldId: z.string(),
   name: z.string(),
   description: z.string(),
+  role: z.string().optional(),
   visualNotes: z.string(),
   continuityNotes: z.string(),
   referenceImageUrl: z.string().optional(),

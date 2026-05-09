@@ -37,5 +37,5 @@ export interface PersistenceAdapter {
     internal?: boolean
   }): JsonlRecord
   rewriteStore(records: JsonlRecord[]): void
-  ensureSeeded(seed: () => void): void
+  ensureSeeded(seed: () => void, force?: boolean): void
 }

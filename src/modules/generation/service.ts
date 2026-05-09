@@ -285,7 +285,6 @@ export async function runGenerationStep(
         characters: z.array(
           characterSchema.omit({ updatedAt: true }).extend({
             id: z.string(),
-            bookId: z.string(),
             worldId: z.string(),
           }),
         ),
@@ -301,7 +300,6 @@ export async function runGenerationStep(
         settings: z.array(
           settingSchema.omit({ updatedAt: true }).extend({
             id: z.string(),
-            bookId: z.string(),
             worldId: z.string(),
           }),
         ),

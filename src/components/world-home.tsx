@@ -289,7 +289,7 @@ export function WorldHome({ workspace, worldId }: WorldHomeProps) {
                   <Select
                     value=""
                     onValueChange={(value) => {
-                      setFormState((state) => ({ ...state, styleGuide: value }))
+                      setFormState((state) => ({ ...state, styleGuide: value ?? "" }))
                     }}
                   >
                     <SelectTrigger className="h-8 w-fit border-none bg-transparent p-0 text-xs font-normal text-muted-foreground hover:text-foreground focus:ring-0">

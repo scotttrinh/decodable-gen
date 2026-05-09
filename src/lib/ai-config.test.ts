@@ -40,7 +40,7 @@ describe("ai config", () => {
     const model = getAssetImageModel("asset-character", {
       AI_GATEWAY_API_KEY: "gateway-key",
       AI_IMAGE_MODEL: "bytedance/seedream-5.0-lite",
-    } as NodeJS.ProcessEnv)
+    },)
 
     expect(aiMocks.createGateway).toHaveBeenCalledWith({ apiKey: "gateway-key" })
     expect(aiMocks.createGatewayProvider.imageModel).toHaveBeenCalledWith("bytedance/seedream-5.0-lite")
@@ -53,7 +53,7 @@ describe("ai config", () => {
       getGenerationModelId("pages", {
         AI_MODEL: "openai/gpt-5.4-mini",
         AI_MODEL_PAGES: "openai/gpt-5.5",
-      } as NodeJS.ProcessEnv),
+      }),
     ).toBe("openai/gpt-5.5")
   })
 
@@ -61,7 +61,7 @@ describe("ai config", () => {
     expect(
       getGenerationModelId("outline", {
         AI_MODEL: "openai/gpt-5.4-mini",
-      } as NodeJS.ProcessEnv),
+      }),
     ).toBe("openai/gpt-5.4-mini")
   })
 
@@ -69,13 +69,13 @@ describe("ai config", () => {
     expect(
       getGatewayApiKey({
         AI_GATEWAY_API_KEY: "gateway-key",
-      } as NodeJS.ProcessEnv),
+      }),
     ).toBe("gateway-key")
 
     expect(
       getGatewayApiKey({
         VERCEL_AI_GATEWAY_API_KEY: "legacy-key",
-      } as NodeJS.ProcessEnv),
+      }),
     ).toBe("legacy-key")
   })
 })

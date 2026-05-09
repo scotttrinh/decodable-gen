@@ -31,8 +31,13 @@ export function createInMemoryAdapter(initialRecords: JsonlRecord[] = []): Persi
       seeded = true
       return record
     },
-    ensureSeeded(seed) {
-      if (!seeded) {
+    rewriteStore(newRecords) {
+      records.length = 0
+      records.push(...newRecords)
+      seeded = records.length > 0
+    },
+    ensureSeeded(seed, force = false) {
+      if (force || !seeded) {
         seed()
         seeded = true
       }

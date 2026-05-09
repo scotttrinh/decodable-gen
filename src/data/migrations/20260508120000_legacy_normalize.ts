@@ -104,11 +104,11 @@ function normalizeLegacyAssetProject(record: JsonlRecord, worldId: string): Json
           },
         }
 
-  const records = [subjectRecord]
+  const records: JsonlRecord[] = [subjectRecord]
 
   if (imageUrl || imagePath) {
     records.push({
-      entityType: "imageGeneration" as const,
+      entityType: "imageGeneration",
       entityId: latestImageGenerationId,
       revision: 1,
       timestamp: record.timestamp,
