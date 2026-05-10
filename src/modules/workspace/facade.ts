@@ -71,6 +71,19 @@ function defaultWorld(id: string): World {
   }
 }
 
+function orderPagesForBook(draft: Draft, pages: Page[]) {
+  const byId = new Map(pages.map((page) => [page.id, page]))
+  const ordered: Page[] = []
+  for (const pageId of draft.pageOrder) {
+    const page = byId.get(pageId)
+    if (page) ordered.push(page)
+  }
+  for (const page of pages) {
+    if (!draft.pageOrder.includes(page.id)) ordered.push(page)
+  }
+  return ordered
+}
+
 export function createWorkspace(adapter: PersistenceAdapter): Workspace {
   const repos = {
     worlds: createWorldRepository(adapter),
@@ -142,7 +155,10 @@ export function createWorkspace(adapter: PersistenceAdapter): Workspace {
       world,
       book,
       draft,
-      pages: repos.pages.findAll().filter((page: Page) => page.bookId === bookId),
+      pages: orderPagesForBook(
+        draft,
+        repos.pages.findAll().filter((page: Page) => page.bookId === bookId),
+      ),
       characters: repos.characters.findAll().filter((character: Character) => character.worldId === world.id),
       settings: repos.settings.findAll().filter((setting: Setting) => setting.worldId === world.id),
       imageGenerations: repos.imageGenerations

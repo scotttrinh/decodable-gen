@@ -6,7 +6,7 @@ Make the app reliable enough to generate, edit, validate, read, and export Orton
 
 This plan addresses the issues found in the implementation audit:
 
-1. Regenerating pages can leave stale page records attached to a book.
+1. [started] Regenerating pages can leave stale page records attached to a book.
 2. Decodability is prompt-only and not validated.
 3. The Characters, Settings, and Illustrations generation buttons record job output but do not persist useful domain data.
 4. Reader and PDF exports omit selected page illustrations.

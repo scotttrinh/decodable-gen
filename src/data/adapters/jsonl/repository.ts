@@ -21,22 +21,28 @@ export function createRecordRepository<T extends { id: string }>(
     return schema.parse(record.payload)
   }
 
+  function findLatestRecord(id: string) {
+    const records = adapter.readRecords()
+    const map = new Map<string, JsonlRecord>()
+    for (const record of records) {
+      if (record.entityType === entityType && record.entityId === id) {
+        map.set(record.entityId, record)
+      }
+    }
+    return map.get(id)
+  }
+
   return {
     find(id) {
-      const records = adapter.readRecords()
-      const map = new Map<string, JsonlRecord>()
-      for (const record of records) {
-        if (record.entityType === entityType && record.entityId === id) {
-          map.set(record.entityId, record)
-        }
-      }
-      const record = map.get(id)
-      if (!record) return undefined
+      const record = findLatestRecord(id)
+      if (!record || record.deleted) return undefined
       return parseRecord(record)
     },
     findAll() {
       const records = adapter.readRecords()
-      return latestByType(records, entityType).map((record) => parseRecord(record))
+      return latestByType(records, entityType)
+        .filter((record) => !record.deleted)
+        .map((record) => parseRecord(record))
     },
     upsert(entity) {
       adapter.appendRecord({
@@ -45,6 +51,17 @@ export function createRecordRepository<T extends { id: string }>(
         payload: entity,
       })
       return entity
+    },
+    delete(id) {
+      const existing = findLatestRecord(id)
+      if (!existing) return false
+      adapter.appendRecord({
+        entityType,
+        entityId: id,
+        payload: null,
+        deleted: true,
+      })
+      return true
     },
   }
 }

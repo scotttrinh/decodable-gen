@@ -2,12 +2,27 @@ import { describe, expect, it } from "vitest"
 
 import { createInMemoryAdapter } from "@/data/adapters/memory/adapter"
 import { createWorkspace } from "@/modules/workspace/facade"
-import { createBook, createVersionFromDraft, restoreVersion } from "@/modules/book/service"
+import { createBook, createVersionFromDraft, restoreVersion, saveBookSnapshot } from "@/modules/book/service"
 import { createWorld } from "@/modules/world/service"
 import { createCharacter, createSetting } from "@/modules/canon/service"
+import type { Page } from "@/modules/book/types"
 
 function freshWorkspace() {
   return createWorkspace(createInMemoryAdapter())
+}
+
+function makePage(
+  overrides: Partial<Page> & Pick<Page, "id" | "bookId" | "worldId" | "order" | "title" | "text">,
+): Page {
+  return {
+    phonics: [],
+    vocabulary: [],
+    illustrationPrompt: "",
+    characterIds: [],
+    settingIds: [],
+    updatedAt: "2026-05-10T00:00:00.000Z",
+    ...overrides,
+  }
 }
 
 describe("workspace", () => {
@@ -84,5 +99,46 @@ describe("workspace", () => {
     expect(created?.title).toBe("Fresh Draft")
     expect(draft?.bookId).toBe(book.id)
     expect(draft?.pageOrder).toHaveLength(0)
+  })
+
+  it("reconciles book pages exactly when a later snapshot is shorter", () => {
+    const ws = freshWorkspace()
+    ws.ensureSeeded()
+    const book = createBook(ws, { title: "Reconcile Pages" })
+    const initialSnapshot = ws.bookSnapshot(book.id)
+    expect(initialSnapshot).toBeDefined()
+
+    const firstPages = [
+      makePage({ id: "page-1", bookId: book.id, worldId: initialSnapshot!.world.id, order: 1, title: "One", text: "One" }),
+      makePage({ id: "page-2", bookId: book.id, worldId: initialSnapshot!.world.id, order: 2, title: "Two", text: "Two" }),
+      makePage({ id: "page-3", bookId: book.id, worldId: initialSnapshot!.world.id, order: 3, title: "Three", text: "Three" }),
+    ]
+
+    saveBookSnapshot(ws, {
+      ...initialSnapshot!,
+      pages: firstPages,
+    })
+
+    const shorterSnapshot = ws.bookSnapshot(book.id)
+    expect(shorterSnapshot?.pages.map((page) => page.id)).toEqual(["page-1", "page-2", "page-3"])
+    expect(shorterSnapshot?.draft.pageOrder).toEqual(["page-1", "page-2", "page-3"])
+
+    const nextPages = [
+      makePage({ id: "page-a", bookId: book.id, worldId: initialSnapshot!.world.id, order: 1, title: "A", text: "A" }),
+      makePage({ id: "page-b", bookId: book.id, worldId: initialSnapshot!.world.id, order: 2, title: "B", text: "B" }),
+    ]
+
+    saveBookSnapshot(ws, {
+      ...shorterSnapshot!,
+      pages: nextPages,
+    })
+
+    const reconciled = ws.bookSnapshot(book.id)
+    expect(reconciled?.pages.map((page) => page.id)).toEqual(["page-a", "page-b"])
+    expect(reconciled?.draft.pageOrder).toEqual(["page-a", "page-b"])
+    expect(ws.pages.findAll().filter((page) => page.bookId === book.id).map((page) => page.id)).toEqual([
+      "page-a",
+      "page-b",
+    ])
   })
 })

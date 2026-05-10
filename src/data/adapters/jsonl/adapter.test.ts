@@ -200,4 +200,32 @@ describe("jsonl adapter", () => {
     expect(data.pages[0]).not.toHaveProperty("chapterId")
     expect(data.drafts[0]).not.toHaveProperty("chapterOrder")
   })
+
+  it("keeps deleted entities out of findAll after a restart", async () => {
+    const ws = createWorkspace(createJsonlAdapter({ rootDir: tempDir, skipMigrationGuard: true }))
+    ws.ensureSeeded()
+    const book = ws.books.findAll()[0]
+    expect(book).toBeDefined()
+
+    ws.pages.upsert({
+      id: "page-temp",
+      bookId: book!.id,
+      worldId: book!.worldId,
+      order: 99,
+      title: "Temporary Page",
+      text: "Temporary page",
+      phonics: [],
+      vocabulary: [],
+      illustrationPrompt: "",
+      characterIds: [],
+      settingIds: [],
+      updatedAt: "2026-05-10T00:00:00.000Z",
+    })
+    expect(ws.pages.findAll().some((page) => page.id === "page-temp")).toBe(true)
+
+    ws.pages.delete("page-temp")
+
+    const restarted = createWorkspace(createJsonlAdapter({ rootDir: tempDir, skipMigrationGuard: true }))
+    expect(restarted.pages.findAll().some((page) => page.id === "page-temp")).toBe(false)
+  })
 })

@@ -158,6 +158,7 @@ export function createJsonlAdapter(
       revision: input.revision ?? currentRevision(records, input.entityType, input.entityId),
       timestamp: input.timestamp ?? new Date().toISOString(),
       payload: input.payload,
+      deleted: input.deleted,
     }
     appendFileSync(recordsPath, `${JSON.stringify(record)}\n`)
 
