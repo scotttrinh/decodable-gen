@@ -2,6 +2,9 @@
 
 ## 2026-05-10
 
+- Started the Phase 6 illustration-selection item in `PLAN.md` and am splitting thumbnail selection into a narrow mutation so it no longer saves unrelated page edits.
+- Completed the Phase 6 illustration-selection item by adding `selectPageIllustrationAction`, wiring `PageStudio` thumbnails to it, and covering the narrow-mutation and guardrail cases in workspace tests.
+- Verified the change with `pnpm test src/modules/workspace/workspace.test.ts`, `pnpm test`, `pnpm lint`, and `pnpm build`.
 - Completed the Phase 3 decodability validation module by adding deterministic page/book validation, derived summaries on `workspace.bookSnapshot()`, and editor/page header badges for visibility.
 - Added regression tests for short-a CVC passes, long-vowel team warnings, punctuation/repetition handling, sight-word and proper-name allowances, and book-level summary aggregation.
 - Verified the change with `pnpm lint`, `pnpm test`, and `pnpm build`.

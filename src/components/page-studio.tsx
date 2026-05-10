@@ -7,7 +7,11 @@ import { useRouter } from "next/navigation"
 import { ArrowLeftIcon, ImageIcon, SaveIcon, ScrollTextIcon, SparklesIcon, UsersIcon } from "lucide-react"
 import { toast } from "sonner"
 
-import { generatePageIllustrationAction, savePageAction } from "@/app/actions"
+import {
+  generatePageIllustrationAction,
+  savePageAction,
+  selectPageIllustrationAction,
+} from "@/app/actions"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -74,7 +78,6 @@ export function PageStudio({ workspace, page }: PageStudioProps) {
       characterIds: string[]
       settingIds: string[]
       settingDescription: string
-      selectedIllustrationId: string
     }>,
   ) => {
     if (!selectedBook) return
@@ -90,7 +93,7 @@ export function PageStudio({ workspace, page }: PageStudioProps) {
         characterIds: extra?.characterIds ?? assetsForm.characterIds,
         settingIds: extra?.settingIds ?? assetsForm.settingIds,
         settingDescription: extra?.settingDescription ?? assetsForm.settingDescription,
-        selectedIllustrationId: extra?.selectedIllustrationId ?? page.selectedIllustrationId,
+        selectedIllustrationId: page.selectedIllustrationId,
       })
       toast.success("Page saved")
       router.refresh()
@@ -98,7 +101,16 @@ export function PageStudio({ workspace, page }: PageStudioProps) {
   }
 
   const selectIllustration = (illustrationId: string) => {
-    savePage({ selectedIllustrationId: illustrationId })
+    if (!selectedBook) return
+    startTransition(async () => {
+      await selectPageIllustrationAction({
+        bookId: selectedBook.id,
+        pageId: page.id,
+        illustrationId,
+      })
+      toast.success("Illustration selected")
+      router.refresh()
+    })
   }
 
   const generateIllustration = () => {

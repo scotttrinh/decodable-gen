@@ -15,6 +15,7 @@ import {
   createVersionFromDraft,
   lockVersion,
   restoreVersion,
+  selectPageIllustration,
   updateBook,
   updateBookTitle,
   updateDraftNotes,
@@ -121,6 +122,12 @@ const pageFormSchema = z.object({
   selectedIllustrationId: z.string().optional(),
 })
 
+const selectPageIllustrationSchema = z.object({
+  bookId: z.string(),
+  pageId: z.string(),
+  illustrationId: z.string(),
+})
+
 function splitList(value: string) {
   return value
     .split(/[\n,]/)
@@ -195,6 +202,24 @@ export async function savePageAction(formData: unknown) {
   revalidatePath(`/books/${parsed.bookId}/reader`)
   revalidatePath(`/books/${parsed.bookId}/pages/${parsed.pageId}`)
   return { ok: true }
+}
+
+export async function selectPageIllustrationAction(input: unknown) {
+  const ws = getWorkspace()
+  const parsed = selectPageIllustrationSchema.parse(input)
+  const selected = selectPageIllustration(ws, parsed.bookId, parsed.pageId, parsed.illustrationId)
+  const snapshot = ws.bookSnapshot(parsed.bookId)
+  revalidatePath("/")
+  revalidatePath("/books")
+  if (snapshot) {
+    revalidatePath(`/worlds/${snapshot.book.worldId}`)
+    revalidatePath(`/worlds/${snapshot.book.worldId}/assets`)
+  }
+  revalidatePath(`/books/${parsed.bookId}`)
+  revalidatePath(`/books/${parsed.bookId}/reader`)
+  revalidatePath(`/books/${parsed.bookId}/pages/${parsed.pageId}`)
+  revalidatePath(`/api/books/${parsed.bookId}/pdf`)
+  return { ok: true, selected }
 }
 
 const pageIllustrationActionSchema = z.object({

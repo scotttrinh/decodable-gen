@@ -215,7 +215,7 @@ Selecting a thumbnail currently calls the broad page save path and sends title, 
 
 ### Work
 
-- Add a dedicated `selectPageIllustrationAction` with schema:
+- [complete] Add a dedicated `selectPageIllustrationAction` with schema:
   - `bookId`
   - `pageId`
   - `illustrationId`

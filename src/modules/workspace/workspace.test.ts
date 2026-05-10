@@ -2,7 +2,13 @@ import { describe, expect, it } from "vitest"
 
 import { createInMemoryAdapter } from "@/data/adapters/memory/adapter"
 import { createWorkspace } from "@/modules/workspace/facade"
-import { createBook, createVersionFromDraft, restoreVersion, saveBookSnapshot } from "@/modules/book/service"
+import {
+  createBook,
+  createVersionFromDraft,
+  restoreVersion,
+  saveBookSnapshot,
+  selectPageIllustration,
+} from "@/modules/book/service"
 import { createWorld } from "@/modules/world/service"
 import { createCharacter, createSetting } from "@/modules/canon/service"
 import type { Page } from "@/modules/book/types"
@@ -140,5 +146,120 @@ describe("workspace", () => {
       "page-a",
       "page-b",
     ])
+  })
+
+  it("selects a page illustration without mutating other page fields", () => {
+    const ws = freshWorkspace()
+    ws.ensureSeeded()
+    const book = createBook(ws, { title: "Illustration Selection" })
+    const snapshot = ws.bookSnapshot(book.id)
+    expect(snapshot).toBeDefined()
+
+    const page = makePage({
+      id: "page-1",
+      bookId: book.id,
+      worldId: snapshot!.world.id,
+      order: 1,
+      title: "Keep Me",
+      text: "Keep me too.",
+      phonics: ["sh"],
+      vocabulary: ["sail"],
+      illustrationPrompt: "A fox on a dock",
+      characterIds: ["character-a"],
+      settingIds: ["setting-a"],
+      settingDescription: "A windy harbor",
+    })
+
+    saveBookSnapshot(ws, {
+      ...snapshot!,
+      pages: [page],
+    })
+
+    const before = ws.bookSnapshot(book.id)
+    expect(before?.pages[0].selectedIllustrationId).toBeUndefined()
+
+    const illustration = {
+      id: "illustration-1",
+      bookId: book.id,
+      pageId: page.id,
+      prompt: page.illustrationPrompt,
+      model: "test-model",
+      status: "generated" as const,
+      updatedAt: "2026-05-10T00:00:00.000Z",
+      assetUrl: "/illustrations/one.png",
+    }
+    ws.illustrations.upsert(illustration)
+
+    const selected = selectPageIllustration(ws, book.id, page.id, illustration.id)
+    const after = ws.bookSnapshot(book.id)
+
+    expect(selected.selectedIllustrationId).toBe(illustration.id)
+    expect(after?.pages[0].selectedIllustrationId).toBe(illustration.id)
+    expect(after?.pages[0].title).toBe(page.title)
+    expect(after?.pages[0].text).toBe(page.text)
+    expect(after?.pages[0].phonics).toEqual(page.phonics)
+    expect(after?.pages[0].vocabulary).toEqual(page.vocabulary)
+    expect(after?.pages[0].illustrationPrompt).toBe(page.illustrationPrompt)
+    expect(after?.pages[0].characterIds).toEqual(page.characterIds)
+    expect(after?.pages[0].settingIds).toEqual(page.settingIds)
+    expect(after?.pages[0].settingDescription).toBe(page.settingDescription)
+  })
+
+  it("rejects illustration selections from another page or book", () => {
+    const ws = freshWorkspace()
+    ws.ensureSeeded()
+    const book = createBook(ws, { title: "Illustration Guardrails" })
+    const otherBook = createBook(ws, { title: "Other Book" })
+    const snapshot = ws.bookSnapshot(book.id)
+    const otherSnapshot = ws.bookSnapshot(otherBook.id)
+    expect(snapshot).toBeDefined()
+    expect(otherSnapshot).toBeDefined()
+
+    const page = makePage({
+      id: "page-1",
+      bookId: book.id,
+      worldId: snapshot!.world.id,
+      order: 1,
+      title: "Page One",
+      text: "Page one.",
+    })
+    const otherPage = makePage({
+      id: "page-2",
+      bookId: otherBook.id,
+      worldId: otherSnapshot!.world.id,
+      order: 1,
+      title: "Other Page",
+      text: "Other page.",
+    })
+
+    saveBookSnapshot(ws, {
+      ...snapshot!,
+      pages: [page],
+    })
+    saveBookSnapshot(ws, {
+      ...otherSnapshot!,
+      pages: [otherPage],
+    })
+
+    ws.illustrations.upsert({
+      id: "illustration-page-2",
+      bookId: otherBook.id,
+      pageId: otherPage.id,
+      prompt: otherPage.illustrationPrompt,
+      model: "test-model",
+      status: "generated",
+      updatedAt: "2026-05-10T00:00:00.000Z",
+      assetUrl: "/illustrations/two.png",
+    })
+
+    expect(() => selectPageIllustration(ws, book.id, page.id, "illustration-page-2")).toThrow(
+      /Illustration illustration-page-2 not found for page page-1/,
+    )
+    expect(() => selectPageIllustration(ws, book.id, "missing-page", "illustration-page-2")).toThrow(
+      /Page missing-page not found/,
+    )
+    expect(() => selectPageIllustration(ws, "missing-book", page.id, "illustration-page-2")).toThrow(
+      /Book missing-book not found/,
+    )
   })
 })

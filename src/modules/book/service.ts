@@ -164,6 +164,27 @@ export function updatePage(
   })
 }
 
+export function selectPageIllustration(
+  workspace: Workspace,
+  bookId: string,
+  pageId: string,
+  illustrationId: string,
+) {
+  const snapshot = workspace.bookSnapshot(bookId)
+  if (!snapshot) throw new Error(`Book ${bookId} not found`)
+  const page = snapshot.pages.find((entry) => entry.id === pageId)
+  if (!page) throw new Error(`Page ${pageId} not found`)
+
+  const illustration = workspace.illustrations.find(illustrationId)
+  if (!illustration || illustration.pageId !== pageId || illustration.bookId !== bookId) {
+    throw new Error(`Illustration ${illustrationId} not found for page ${pageId}`)
+  }
+
+  return updatePage(workspace, bookId, pageId, {
+    selectedIllustrationId: illustration.id,
+  })
+}
+
 export function saveBookSnapshot(workspace: Workspace, snapshot: BookSnapshot) {
   const nextPageOrder = snapshot.pages.map((page) => page.id)
   const currentPages = workspace.pages.findAll().filter((page) => page.bookId === snapshot.book.id)
