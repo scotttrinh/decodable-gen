@@ -85,4 +85,4 @@ export const migration: Migration = {
   }
 }
 
-main()
+void main()

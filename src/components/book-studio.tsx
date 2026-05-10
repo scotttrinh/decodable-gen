@@ -2,6 +2,7 @@
 
 import * as React from "react"
 import Link from "next/link"
+import Image from "next/image"
 import { useRouter } from "next/navigation"
 import {
   ArrowRightIcon,
@@ -485,12 +486,16 @@ export function BookStudio({ workspace, selectedBookId }: BookStudioProps) {
                           target="_blank"
                           rel="noreferrer"
                         >
-                          {/* eslint-disable-next-line @next/next/no-img-element */}
-                          <img
-                            src={character.referenceImageUrl}
-                            alt={`${character.name} reference`}
-                            className="h-28 w-full object-cover"
-                          />
+                          <div className="relative h-28 w-full">
+                            <Image
+                              src={character.referenceImageUrl}
+                              alt={`${character.name} reference`}
+                              fill
+                              unoptimized
+                              sizes="100vw"
+                              className="object-cover"
+                            />
+                          </div>
                         </a>
                       ) : null}
                     </div>
@@ -515,12 +520,16 @@ export function BookStudio({ workspace, selectedBookId }: BookStudioProps) {
                           target="_blank"
                           rel="noreferrer"
                         >
-                          {/* eslint-disable-next-line @next/next/no-img-element */}
-                          <img
-                            src={setting.referenceImageUrl}
-                            alt={`${setting.name} reference`}
-                            className="h-28 w-full object-cover"
-                          />
+                          <div className="relative h-28 w-full">
+                            <Image
+                              src={setting.referenceImageUrl}
+                              alt={`${setting.name} reference`}
+                              fill
+                              unoptimized
+                              sizes="100vw"
+                              className="object-cover"
+                            />
+                          </div>
                         </a>
                       ) : null}
                     </div>
@@ -568,10 +577,10 @@ export function BookStudio({ workspace, selectedBookId }: BookStudioProps) {
                               <ChevronDownIcon className="size-4" aria-hidden="true" />
                             </DropdownMenuTrigger>
                             <DropdownMenuContent align="end">
-                              <DropdownMenuItem onClick={() => restoreVersionAction({ versionId: version.id }).then(() => router.refresh())}>
+                              <DropdownMenuItem onClick={() => void restoreVersionAction({ versionId: version.id }).then(() => router.refresh())}>
                                 Restore Draft
                               </DropdownMenuItem>
-                              <DropdownMenuItem onClick={() => lockVersionAction({ versionId: version.id, locked: !version.locked }).then(() => router.refresh())}>
+                              <DropdownMenuItem onClick={() => void lockVersionAction({ versionId: version.id, locked: !version.locked }).then(() => router.refresh())}>
                                 {version.locked ? "Unlock" : "Lock"} Release Candidate
                               </DropdownMenuItem>
                             </DropdownMenuContent>

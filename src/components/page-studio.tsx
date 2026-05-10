@@ -2,6 +2,7 @@
 
 import * as React from "react"
 import Link from "next/link"
+import Image from "next/image"
 import { useRouter } from "next/navigation"
 import { ArrowLeftIcon, ImageIcon, SaveIcon, ScrollTextIcon, SparklesIcon, UsersIcon } from "lucide-react"
 import { toast } from "sonner"
@@ -228,12 +229,16 @@ export function PageStudio({ workspace, page }: PageStudioProps) {
 
             <div className="overflow-hidden rounded-2xl border bg-muted/30">
               {currentIllustration?.assetUrl ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={currentIllustration.assetUrl}
-                  alt={`Page ${page.order} illustration`}
-                  className="h-80 w-full object-contain"
-                />
+                <div className="relative h-80 w-full">
+                  <Image
+                    src={currentIllustration.assetUrl}
+                    alt={`Page ${page.order} illustration`}
+                    fill
+                    unoptimized
+                    sizes="100vw"
+                    className="object-contain"
+                  />
+                </div>
               ) : (
                 <div className="grid h-80 place-items-center p-8 text-center text-sm text-muted-foreground">
                   No illustration yet. Add a prompt below and click Generate.
@@ -258,10 +263,12 @@ export function PageStudio({ workspace, page }: PageStudioProps) {
                       title={formatTimestamp(illus.updatedAt)}
                       disabled={isPending}
                     >
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
+                      <Image
                         src={illus.assetUrl}
                         alt={`Illustration from ${formatTimestamp(illus.updatedAt)}`}
+                        width={112}
+                        height={80}
+                        unoptimized
                         className="h-20 w-28 object-cover"
                       />
                     </button>

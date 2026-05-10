@@ -2,6 +2,7 @@
 
 import * as React from "react"
 import Link from "next/link"
+import Image from "next/image"
 import { useRouter } from "next/navigation"
 import {
   FileTextIcon,
@@ -337,12 +338,16 @@ function AssetEditorPane({
             </div>
             <div className="overflow-hidden rounded-2xl border bg-muted/30">
               {currentReferenceImage ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={currentReferenceImage}
-                  alt={`${selectedSubject?.name ?? "subject"} reference`}
-                  className="h-80 w-full object-contain"
-                />
+                <div className="relative h-80 w-full">
+                  <Image
+                    src={currentReferenceImage}
+                    alt={`${selectedSubject?.name ?? "subject"} reference`}
+                    fill
+                    unoptimized
+                    sizes="100vw"
+                    className="object-contain"
+                  />
+                </div>
               ) : (
                 <div className="grid h-80 place-items-center p-8 text-center text-sm text-muted-foreground">
                   Generate and promote an image to set the canonical reference.
@@ -373,12 +378,16 @@ function AssetEditorPane({
                       <p className="mt-2 line-clamp-4 break-words text-xs text-muted-foreground">{generation.prompt}</p>
                     ) : null}
                     {generation.imageUrl ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
-                        src={generation.imageUrl}
-                        alt="Generated reference preview"
-                        className="mt-3 h-28 w-full rounded-xl border object-cover"
-                      />
+                      <div className="relative mt-3 h-28 w-full overflow-hidden rounded-xl border">
+                        <Image
+                          src={generation.imageUrl}
+                          alt="Generated reference preview"
+                          fill
+                          unoptimized
+                          sizes="100vw"
+                          className="object-cover"
+                        />
+                      </div>
                     ) : null}
                     <div className="mt-3 flex flex-wrap gap-2">
                       <Button

@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import Image from "next/image"
 import { PaletteIcon, PlusIcon, SaveIcon } from "lucide-react"
 import { toast } from "sonner"
 
@@ -102,10 +103,16 @@ export function StyleLibrary({ workspace }: StyleLibraryProps) {
           >
             <div className="aspect-[4/3] w-full bg-muted/30 p-8 flex items-center justify-center border-b group-hover:bg-muted/50 transition-colors">
               {style.imageUrl ? (
-                <>
-                  {/* eslint-disable-next-line @next/next/no-img-element -- style presets may use arbitrary remote or data URLs */}
-                  <img src={style.imageUrl} alt={style.name} className="size-full object-cover" />
-                </>
+                <div className="relative size-full">
+                  <Image
+                    src={style.imageUrl}
+                    alt={style.name}
+                    fill
+                    unoptimized
+                    sizes="(min-width: 1280px) 25vw, (min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"
+                    className="object-cover"
+                  />
+                </div>
               ) : (
                 <PaletteIcon className="size-12 text-muted-foreground/40" />
               )}

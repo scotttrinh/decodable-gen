@@ -19,9 +19,8 @@ function inferLegacyWorldId(records: JsonlRecord[]) {
     if (!WORLD_BEARING_TYPES.has(record.entityType)) return false
     return typeof (record.payload as Record<string, unknown> | undefined)?.worldId === "string"
   })
-  return typeof (worldIdFromPayload?.payload as Record<string, unknown> | undefined)?.worldId === "string"
-    ? String((worldIdFromPayload?.payload as Record<string, unknown>).worldId)
-    : "world-default"
+  const worldPayload = worldIdFromPayload?.payload as Record<string, unknown> | undefined
+  return typeof worldPayload?.worldId === "string" ? String(worldPayload.worldId) : "world-default"
 }
 
 function withWorldId(payload: unknown, worldId: string) {
