@@ -61,7 +61,7 @@ This plan addresses the issues found in the implementation audit:
 
 ### Work
 
-- Add a deletion/tombstone capability to the persistence abstraction.
+- [complete] Add a deletion/tombstone capability to the persistence abstraction.
 - Update JSONL persistence to support tombstone records without corrupting migration records or revision history.
 - Update in-memory persistence with equivalent delete behavior.
 - Update repositories with `delete(id)` and, where useful, `replaceForBook(bookId, pages)` or a domain-specific service helper.

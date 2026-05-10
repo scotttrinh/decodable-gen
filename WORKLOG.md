@@ -2,6 +2,10 @@
 
 ## 2026-05-10
 
+- Started the next Phase 2 stale-page reconciliation item in `PLAN.md`.
+- Added regression coverage for page regeneration that returns fewer pages and verified stale pages are removed from the book snapshot and persisted store.
+- Marked the Phase 2 stale-page reconciliation item complete in `PLAN.md`.
+- Verified `pnpm test`, `pnpm lint`, and `pnpm build` all pass after the regression coverage landed.
 - Marked the stale-page regeneration issue as started in `PLAN.md`.
 - Added tombstone-aware record deletion to the persistence layer.
 - Updated book snapshot persistence to delete omitted pages and realign `draft.pageOrder`.
