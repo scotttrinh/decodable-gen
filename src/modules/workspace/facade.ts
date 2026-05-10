@@ -1,7 +1,7 @@
 import type { PersistenceAdapter } from "@/data/adapters/types"
 
 import type { World } from "@/modules/world/types"
-import type { Book, Draft, Page, Version, BookSnapshot } from "@/modules/book/types"
+import type { Book, Draft, Page, Version } from "@/modules/book/types"
 import type { Character, ImageGeneration, Setting } from "@/modules/canon/types"
 import type { GenerationJob, Illustration } from "@/modules/generation/types"
 import type { Style } from "@/modules/style/types"
@@ -41,6 +41,8 @@ import {
 
 import type { BookWorkspaceView, WorkspaceSnapshot } from "@/modules/workspace/types"
 import { seedWorkspace } from "@/modules/workspace/seed"
+import { validateBookDecodability } from "@/modules/decodability/service"
+import type { ValidatedBookSnapshot } from "@/modules/decodability/types"
 
 export interface Workspace {
   worlds: WorldRepository
@@ -57,7 +59,7 @@ export interface Workspace {
   ensureSeeded(force?: boolean): void
   snapshot(): WorkspaceSnapshot
   view(selectedBookId?: string): BookWorkspaceView
-  bookSnapshot(bookId: string): BookSnapshot | undefined
+  bookSnapshot(bookId: string): ValidatedBookSnapshot | undefined
 }
 
 function defaultWorld(id: string): World {
@@ -143,7 +145,7 @@ export function createWorkspace(adapter: PersistenceAdapter): Workspace {
     }
   }
 
-  function bookSnapshot(bookId: string): BookSnapshot | undefined {
+  function bookSnapshot(bookId: string): ValidatedBookSnapshot | undefined {
     const book = repos.books.find(bookId)
     if (!book) return undefined
     const draft = repos.drafts.find(book.activeDraftId)
@@ -151,7 +153,7 @@ export function createWorkspace(adapter: PersistenceAdapter): Workspace {
     const world = repos.worlds.find(book.worldId)
     if (!world) return undefined
 
-    return {
+    const snapshot = {
       world,
       book,
       draft,
@@ -164,6 +166,10 @@ export function createWorkspace(adapter: PersistenceAdapter): Workspace {
       imageGenerations: repos.imageGenerations
         .findAll()
         .filter((imageGeneration: ImageGeneration) => imageGeneration.worldId === world.id),
+    }
+    return {
+      ...snapshot,
+      decodability: validateBookDecodability(snapshot),
     }
   }
 

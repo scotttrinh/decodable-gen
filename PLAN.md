@@ -92,7 +92,7 @@ The app asks the AI to follow phonics/vocabulary constraints but does not verify
 
 ### Work
 
-- Add a `src/modules/decodability/` module with deterministic validation.
+- [complete] Add a `src/modules/decodability/` module with deterministic validation.
 - Define a first-pass model that is honest and useful:
   - Normalize page text into words.
   - Track allowed focus patterns from book/page phonics.

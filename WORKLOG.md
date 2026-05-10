@@ -2,6 +2,10 @@
 
 ## 2026-05-10
 
+- Completed the Phase 3 decodability validation module by adding deterministic page/book validation, derived summaries on `workspace.bookSnapshot()`, and editor/page header badges for visibility.
+- Added regression tests for short-a CVC passes, long-vowel team warnings, punctuation/repetition handling, sight-word and proper-name allowances, and book-level summary aggregation.
+- Verified the change with `pnpm lint`, `pnpm test`, and `pnpm build`.
+- Started the Phase 3 decodability validation module in `PLAN.md` and am adding a deterministic first-pass validator with derived book-level summaries.
 - Marked the Phase 1 `BookStudio` state refactor as in progress and started splitting the editor form into a keyed child so switching books does not leave stale draft fields behind.
 - Completed the `BookStudio` state refactor by moving the draft form state into a keyed child component and extracting a testable state initializer helper.
 - Verified the refactor with `pnpm lint`, `pnpm test`, and `pnpm build`.

@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation"
 
+import { Badge } from "@/components/ui/badge"
 import { BookStudio } from "@/components/book-studio"
 import { getWorkspace } from "@/data/workspace-bootstrap"
 
@@ -12,6 +13,7 @@ export default async function BookEditorPage({
   ws.ensureSeeded()
   const { bookId } = await params
   const workspace = ws.view(bookId)
+  const snapshot = ws.bookSnapshot(bookId)
   if (!workspace.selectedBook || workspace.selectedBook.id !== bookId) notFound()
 
   return (
@@ -24,6 +26,17 @@ export default async function BookEditorPage({
         <p className="mt-2 max-w-3xl text-sm text-muted-foreground">
           Draft freely until you publish, then freeze a version and continue from the next edit.
         </p>
+        {snapshot?.decodability ? (
+          <div className="mt-4 flex flex-wrap items-center gap-2">
+            <Badge
+              variant={snapshot.decodability.summary.status === "pass" ? "secondary" : "destructive"}
+              className="rounded-md"
+            >
+              {snapshot.decodability.summary.label}
+            </Badge>
+            <p className="text-sm text-muted-foreground">{snapshot.decodability.summary.details}</p>
+          </div>
+        ) : null}
       </section>
       <BookStudio
         key={`${workspace.selectedBook.id}:${workspace.selectedDraft?.id ?? "draft"}`}
