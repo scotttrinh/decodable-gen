@@ -118,6 +118,7 @@ const pageFormSchema = z.object({
   characterIds: z.array(z.string()),
   settingIds: z.array(z.string()),
   settingDescription: z.string().optional(),
+  selectedIllustrationId: z.string().optional(),
 })
 
 function splitList(value: string) {
@@ -177,6 +178,7 @@ export async function savePageAction(formData: unknown) {
     characterIds: parsed.characterIds,
     settingIds: parsed.settingIds,
     settingDescription: parsed.settingDescription,
+    selectedIllustrationId: parsed.selectedIllustrationId,
   })
   updateBook(ws, parsed.bookId, (book) => ({
     ...book,

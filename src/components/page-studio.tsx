@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Separator } from "@/components/ui/separator"
 import { Textarea } from "@/components/ui/textarea"
+import { cn } from "@/lib/utils"
 import type { Page } from "@/modules/book/types"
 import type { Illustration } from "@/modules/generation/types"
 import type { BookWorkspaceView as BookWorkspace } from "@/modules/workspace/types"
@@ -49,7 +50,8 @@ export function PageStudio({ workspace, page }: PageStudioProps) {
     .filter((i) => i.pageId === page.id)
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
 
-  const latestIllustration = illustrations[0]
+  const currentIllustration =
+    illustrations.find((i) => i.id === page.selectedIllustrationId) || illustrations[0]
 
   const [textForm, setTextForm] = React.useState({
     title: page.title,
@@ -85,7 +87,14 @@ export function PageStudio({ workspace, page }: PageStudioProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [page.id])
 
-  const savePage = (extra?: Partial<{ characterIds: string[]; settingIds: string[]; settingDescription: string }>) => {
+  const savePage = (
+    extra?: Partial<{
+      characterIds: string[]
+      settingIds: string[]
+      settingDescription: string
+      selectedIllustrationId: string
+    }>,
+  ) => {
     if (!selectedBook) return
     startTransition(async () => {
       await savePageAction({
@@ -99,10 +108,15 @@ export function PageStudio({ workspace, page }: PageStudioProps) {
         characterIds: extra?.characterIds ?? assetsForm.characterIds,
         settingIds: extra?.settingIds ?? assetsForm.settingIds,
         settingDescription: extra?.settingDescription ?? assetsForm.settingDescription,
+        selectedIllustrationId: extra?.selectedIllustrationId ?? page.selectedIllustrationId,
       })
       toast.success("Page saved")
       router.refresh()
     })
+  }
+
+  const selectIllustration = (illustrationId: string) => {
+    savePage({ selectedIllustrationId: illustrationId })
   }
 
   const generateIllustration = () => {
@@ -220,7 +234,7 @@ export function PageStudio({ workspace, page }: PageStudioProps) {
                 <ImageIcon className="size-4 text-primary" aria-hidden="true" />
                 <h2 className="font-semibold">Illustration</h2>
               </div>
-              {latestIllustration ? (
+              {currentIllustration ? (
                 <Badge variant="secondary" className="rounded-md">
                   {illustrations.length} {illustrations.length === 1 ? "generation" : "generations"}
                 </Badge>
@@ -232,10 +246,10 @@ export function PageStudio({ workspace, page }: PageStudioProps) {
             </div>
 
             <div className="overflow-hidden rounded-2xl border bg-muted/30">
-              {latestIllustration?.assetUrl ? (
+              {currentIllustration?.assetUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
-                  src={latestIllustration.assetUrl}
+                  src={currentIllustration.assetUrl}
                   alt={`Page ${page.order} illustration`}
                   className="h-80 w-full object-contain"
                 />
@@ -246,17 +260,22 @@ export function PageStudio({ workspace, page }: PageStudioProps) {
               )}
             </div>
 
-            {illustrations.length > 1 ? (
+            {illustrations.length > 0 ? (
               <div className="mt-3 flex gap-2 overflow-x-auto pb-1">
-                {illustrations.slice(1).map((illus: Illustration) =>
+                {illustrations.map((illus: Illustration) =>
                   illus.assetUrl ? (
-                    <a
+                    <button
                       key={illus.id}
-                      href={illus.assetUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="shrink-0 overflow-hidden rounded-xl border"
+                      type="button"
+                      onClick={() => selectIllustration(illus.id)}
+                      className={cn(
+                        "shrink-0 overflow-hidden rounded-xl border-2 transition-all",
+                        illus.id === currentIllustration?.id
+                          ? "border-primary ring-2 ring-primary/20"
+                          : "border-transparent opacity-60 hover:opacity-100",
+                      )}
                       title={formatTimestamp(illus.updatedAt)}
+                      disabled={isPending}
                     >
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
@@ -264,7 +283,7 @@ export function PageStudio({ workspace, page }: PageStudioProps) {
                         alt={`Illustration from ${formatTimestamp(illus.updatedAt)}`}
                         className="h-20 w-28 object-cover"
                       />
-                    </a>
+                    </button>
                   ) : null,
                 )}
               </div>

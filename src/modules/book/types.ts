@@ -55,6 +55,7 @@ export const pageSchema = z.object({
   characterIds: z.array(z.string()),
   settingIds: z.array(z.string()),
   settingDescription: z.string().optional(),
+  selectedIllustrationId: z.string().optional(),
   updatedAt: isoTimestampSchema,
 })
 
