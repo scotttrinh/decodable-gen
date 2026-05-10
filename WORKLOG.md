@@ -2,6 +2,9 @@
 
 ## 2026-05-10
 
+- Marked the Phase 1 `BookStudio` state refactor as in progress and started splitting the editor form into a keyed child so switching books does not leave stale draft fields behind.
+- Completed the `BookStudio` state refactor by moving the draft form state into a keyed child component and extracting a testable state initializer helper.
+- Verified the refactor with `pnpm lint`, `pnpm test`, and `pnpm build`.
 - Started the next Phase 2 stale-page reconciliation item in `PLAN.md`.
 - Added regression coverage for page regeneration that returns fewer pages and verified stale pages are removed from the book snapshot and persisted store.
 - Marked the Phase 2 stale-page reconciliation item complete in `PLAN.md`.

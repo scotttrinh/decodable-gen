@@ -35,8 +35,9 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Textarea } from "@/components/ui/textarea"
 import { toast } from "sonner"
+import { createBookStudioFormState } from "@/components/book-studio-state"
+import type { Book, Draft, Version } from "@/modules/book/types"
 import type { BookWorkspaceView as BookWorkspace } from "@/modules/workspace/types"
-import type { Version } from "@/modules/book/types"
 import type { GenerationStep } from "@/modules/generation/types"
 import { getReadingOrderPages } from "@/lib/booklet"
 
@@ -48,6 +49,155 @@ type BookGenerationStep = GenerationStep
 
 function activeVersions(versions: Version[], bookId: string) {
   return versions.filter((version) => version.bookId === bookId)
+}
+
+type BookStudioDraftPanelProps = {
+  selectedBook: Book
+  selectedDraft?: Draft
+}
+
+function BookStudioDraftPanel({ selectedBook, selectedDraft }: BookStudioDraftPanelProps) {
+  const router = useRouter()
+  const [isPending, startTransition] = React.useTransition()
+  const [formState, setFormState] = React.useState(() => createBookStudioFormState(selectedBook, selectedDraft))
+
+  const submitDraft = () => {
+    startTransition(async () => {
+      await saveBookDraftAction({
+        bookId: selectedBook.id,
+        ...formState,
+      })
+      toast.success("Draft saved")
+      router.refresh()
+    })
+  }
+
+  return (
+    <TabsContent value="overview" className="space-y-4">
+      <section className="grid gap-4 lg:grid-cols-2">
+        <div className="rounded-3xl border bg-card p-4 shadow-sm">
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <PencilIcon className="size-4 text-primary" aria-hidden="true" />
+              <h3 className="font-semibold">Book Spec</h3>
+            </div>
+            <Button variant="outline" size="sm" className="rounded-xl" onClick={submitDraft} disabled={isPending}>
+              <SaveIcon className="size-4" aria-hidden="true" />
+              Save Draft
+            </Button>
+          </div>
+          <div className="grid gap-3">
+            <label className="space-y-1 text-sm">
+              <span className="font-medium">Title</span>
+              <Input
+                name="title"
+                value={formState.title}
+                onChange={(event) => setFormState((state) => ({ ...state, title: event.target.value }))}
+                autoComplete="off"
+              />
+            </label>
+            <label className="space-y-1 text-sm">
+              <span className="font-medium">Subtitle</span>
+              <Input
+                name="subtitle"
+                value={formState.subtitle}
+                onChange={(event) => setFormState((state) => ({ ...state, subtitle: event.target.value }))}
+                autoComplete="off"
+              />
+            </label>
+            <label className="space-y-1 text-sm">
+              <span className="font-medium">Summary</span>
+              <Textarea
+                name="summary"
+                value={formState.summary}
+                onChange={(event) => setFormState((state) => ({ ...state, summary: event.target.value }))}
+                rows={4}
+              />
+            </label>
+          </div>
+        </div>
+        <div className="rounded-3xl border bg-card p-4 shadow-sm">
+          <div className="mb-3 flex items-center gap-2">
+            <BookTextIcon className="size-4 text-primary" aria-hidden="true" />
+            <h3 className="font-semibold">Reading Constraints</h3>
+          </div>
+          <div className="grid gap-3">
+            <label className="space-y-1 text-sm">
+              <span className="font-medium">Reading Level</span>
+              <Select
+                value={formState.readingLevel}
+                onValueChange={(value) => setFormState((state) => ({ ...state, readingLevel: value as typeof formState.readingLevel }))}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="Select level" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="pre-reader">Pre-reader</SelectItem>
+                  <SelectItem value="level-1">Level 1</SelectItem>
+                  <SelectItem value="level-2">Level 2</SelectItem>
+                </SelectContent>
+              </Select>
+            </label>
+            <label className="space-y-1 text-sm">
+              <span className="font-medium">Phonics Focus</span>
+              <Textarea
+                name="phonics"
+                value={formState.phonicsFocus}
+                onChange={(event) => setFormState((state) => ({ ...state, phonicsFocus: event.target.value }))}
+                rows={3}
+                placeholder="l, n, m…"
+              />
+            </label>
+            <label className="space-y-1 text-sm">
+              <span className="font-medium">Vocabulary Focus</span>
+              <Textarea
+                name="vocabulary"
+                value={formState.vocabularyFocus}
+                onChange={(event) => setFormState((state) => ({ ...state, vocabularyFocus: event.target.value }))}
+                rows={3}
+                placeholder="glow, share, kind…"
+              />
+            </label>
+          </div>
+        </div>
+      </section>
+      <section className="rounded-3xl border bg-card p-4 shadow-sm">
+        <div className="mb-3 flex items-center gap-2">
+          <CheckIcon className="size-4 text-emerald-600" aria-hidden="true" />
+          <h3 className="font-semibold">Draft Notes</h3>
+        </div>
+        <div className="grid gap-3 lg:grid-cols-2">
+          <label className="space-y-1 text-sm">
+            <span className="font-medium">Outline</span>
+            <Textarea
+              name="outline"
+              value={formState.outline}
+              onChange={(event) => setFormState((state) => ({ ...state, outline: event.target.value }))}
+              rows={5}
+            />
+          </label>
+          <label className="space-y-1 text-sm">
+            <span className="font-medium">Illustration Notes</span>
+            <Textarea
+              name="illustrationNotes"
+              value={formState.illustrationNotes}
+              onChange={(event) => setFormState((state) => ({ ...state, illustrationNotes: event.target.value }))}
+              rows={5}
+            />
+          </label>
+        </div>
+        <label className="mt-3 block space-y-1 text-sm">
+          <span className="font-medium">Editor Notes</span>
+          <Textarea
+            name="notes"
+            value={formState.notes}
+            onChange={(event) => setFormState((state) => ({ ...state, notes: event.target.value }))}
+            rows={3}
+          />
+        </label>
+      </section>
+    </TabsContent>
+  )
 }
 
 const generationButtons: Array<{ step: BookGenerationStep; label: string }> = [
@@ -83,18 +233,6 @@ export function BookStudio({ workspace, selectedBookId }: BookStudioProps) {
 
   const [isPending, startTransition] = React.useTransition()
   const [versionLabel, setVersionLabel] = React.useState("Release candidate")
-  const [formState, setFormState] = React.useState({
-    title: selectedBook?.title ?? "",
-    subtitle: selectedBook?.subtitle ?? "",
-    summary: selectedBook?.summary ?? "",
-    readingLevel: selectedBook?.readingLevel ?? "level-1",
-    phonicsFocus: selectedBook?.phonicsFocus.join(", ") ?? "",
-    vocabularyFocus: selectedBook?.vocabularyFocus.join(", ") ?? "",
-    targetPageCount: selectedBook?.targetPageCount ?? 6,
-    notes: selectedDraft?.notes ?? "",
-    outline: selectedDraft?.outline.join("\n") ?? "",
-    illustrationNotes: selectedDraft?.illustrationNotes.join("\n") ?? "",
-  })
 
   if (!selectedBook) {
     return (
@@ -107,17 +245,6 @@ export function BookStudio({ workspace, selectedBookId }: BookStudioProps) {
         </div>
       </div>
     )
-  }
-
-  const submitDraft = () => {
-    startTransition(async () => {
-      await saveBookDraftAction({
-        bookId: selectedBook.id,
-        ...formState,
-      })
-      toast.success("Draft saved")
-      router.refresh()
-    })
   }
 
   const generate = (step: BookGenerationStep) => {
@@ -206,10 +333,6 @@ export function BookStudio({ workspace, selectedBookId }: BookStudioProps) {
               <p className="max-w-3xl text-sm text-muted-foreground">{selectedBook.summary}</p>
             </div>
             <div className="flex flex-wrap gap-2">
-              <Button variant="outline" size="sm" className="rounded-xl" onClick={submitDraft} disabled={isPending}>
-                <SaveIcon className="size-4" aria-hidden="true" />
-                Save Draft
-              </Button>
               <Link
                 href={`/books/${selectedBook.id}/reader`}
                 className="inline-flex h-8 items-center gap-2 rounded-xl border border-transparent bg-primary px-3 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
@@ -279,79 +402,11 @@ export function BookStudio({ workspace, selectedBookId }: BookStudioProps) {
             </TabsTrigger>
           </TabsList>
 
-          <TabsContent value="overview" className="space-y-4">
-            <section className="grid gap-4 lg:grid-cols-2">
-              <div className="rounded-3xl border bg-card p-4 shadow-sm">
-                <div className="mb-3 flex items-center gap-2">
-                  <PencilIcon className="size-4 text-primary" aria-hidden="true" />
-                  <h3 className="font-semibold">Book Spec</h3>
-                </div>
-                <div className="grid gap-3">
-                  <label className="space-y-1 text-sm">
-                    <span className="font-medium">Title</span>
-                    <Input name="title" value={formState.title} onChange={(event) => setFormState((state) => ({ ...state, title: event.target.value }))} autoComplete="off" />
-                  </label>
-                  <label className="space-y-1 text-sm">
-                    <span className="font-medium">Subtitle</span>
-                    <Input name="subtitle" value={formState.subtitle} onChange={(event) => setFormState((state) => ({ ...state, subtitle: event.target.value }))} autoComplete="off" />
-                  </label>
-                  <label className="space-y-1 text-sm">
-                    <span className="font-medium">Summary</span>
-                    <Textarea name="summary" value={formState.summary} onChange={(event) => setFormState((state) => ({ ...state, summary: event.target.value }))} rows={4} />
-                  </label>
-                </div>
-              </div>
-              <div className="rounded-3xl border bg-card p-4 shadow-sm">
-                <div className="mb-3 flex items-center gap-2">
-                  <BookTextIcon className="size-4 text-primary" aria-hidden="true" />
-                  <h3 className="font-semibold">Reading Constraints</h3>
-                </div>
-                <div className="grid gap-3">
-                  <label className="space-y-1 text-sm">
-                    <span className="font-medium">Reading Level</span>
-                    <Select value={formState.readingLevel} onValueChange={(value) => setFormState((state) => ({ ...state, readingLevel: value as typeof formState.readingLevel }))}>
-                      <SelectTrigger>
-                        <SelectValue placeholder="Select level" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="pre-reader">Pre-reader</SelectItem>
-                        <SelectItem value="level-1">Level 1</SelectItem>
-                        <SelectItem value="level-2">Level 2</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </label>
-                  <label className="space-y-1 text-sm">
-                    <span className="font-medium">Phonics Focus</span>
-                    <Textarea name="phonics" value={formState.phonicsFocus} onChange={(event) => setFormState((state) => ({ ...state, phonicsFocus: event.target.value }))} rows={3} placeholder="l, n, m…" />
-                  </label>
-                  <label className="space-y-1 text-sm">
-                    <span className="font-medium">Vocabulary Focus</span>
-                    <Textarea name="vocabulary" value={formState.vocabularyFocus} onChange={(event) => setFormState((state) => ({ ...state, vocabularyFocus: event.target.value }))} rows={3} placeholder="glow, share, kind…" />
-                  </label>
-                </div>
-              </div>
-            </section>
-            <section className="rounded-3xl border bg-card p-4 shadow-sm">
-              <div className="mb-3 flex items-center gap-2">
-                <CheckIcon className="size-4 text-emerald-600" aria-hidden="true" />
-                <h3 className="font-semibold">Draft Notes</h3>
-              </div>
-              <div className="grid gap-3 lg:grid-cols-2">
-                <label className="space-y-1 text-sm">
-                  <span className="font-medium">Outline</span>
-                  <Textarea name="outline" value={formState.outline} onChange={(event) => setFormState((state) => ({ ...state, outline: event.target.value }))} rows={5} />
-                </label>
-                <label className="space-y-1 text-sm">
-                  <span className="font-medium">Illustration Notes</span>
-                  <Textarea name="illustrationNotes" value={formState.illustrationNotes} onChange={(event) => setFormState((state) => ({ ...state, illustrationNotes: event.target.value }))} rows={5} />
-                </label>
-              </div>
-              <label className="mt-3 block space-y-1 text-sm">
-                <span className="font-medium">Editor Notes</span>
-                <Textarea name="notes" value={formState.notes} onChange={(event) => setFormState((state) => ({ ...state, notes: event.target.value }))} rows={3} />
-              </label>
-            </section>
-          </TabsContent>
+          <BookStudioDraftPanel
+            key={`${selectedBook.id}:${selectedDraft?.id ?? "no-draft"}`}
+            selectedBook={selectedBook}
+            selectedDraft={selectedDraft}
+          />
 
           <TabsContent value="pages" className="space-y-4">
             <section className="rounded-3xl border bg-card p-4 shadow-sm">

@@ -38,7 +38,7 @@ This plan addresses the issues found in the implementation audit:
 - Remove unused imports and obsolete eslint-disable comments where possible.
 - Replace `any` in migrations with explicit legacy payload helper types or `Record<string, unknown>` helpers.
 - Rename the local `module` binding in migration discovery to avoid Next's `no-assign-module-variable` rule.
-- Refactor `BookStudio` state initialization so it does not call `setState` synchronously inside an effect. Prefer keying a child form component by `bookId:draftId` or computing the initial state at the component boundary.
+- [complete] Refactor `BookStudio` state initialization so it does not call `setState` synchronously inside an effect. Prefer keying a child form component by `bookId:draftId` or computing the initial state at the component boundary.
 - Escape unescaped JSX quotes in the style library.
 
 ### Automated Acceptance Criteria
