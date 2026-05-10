@@ -27,7 +27,7 @@ export default async function PageStudioPage({
           Edit page text, generate an illustration, and assign world assets.
         </p>
       </section>
-      <PageStudio workspace={workspace} page={page} />
+      <PageStudio key={page.id} workspace={workspace} page={page} />
     </main>
   )
 }

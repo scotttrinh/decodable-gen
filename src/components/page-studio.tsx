@@ -68,25 +68,6 @@ export function PageStudio({ workspace, page }: PageStudioProps) {
     settingDescription: page.settingDescription ?? "",
   })
 
-  React.useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setTextForm({
-      title: page.title,
-      text: page.text,
-      phonics: page.phonics.join(", "),
-      vocabulary: page.vocabulary.join(", "),
-    })
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setIllustrationPrompt(page.illustrationPrompt)
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setAssetsForm({
-      characterIds: page.characterIds,
-      settingIds: page.settingIds,
-      settingDescription: page.settingDescription ?? "",
-    })
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [page.id])
-
   const savePage = (
     extra?: Partial<{
       characterIds: string[]

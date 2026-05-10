@@ -6,7 +6,7 @@ Make the app reliable enough to generate, edit, validate, read, and export Orton
 
 This plan addresses the issues found in the implementation audit:
 
-1. [started] Regenerating pages can leave stale page records attached to a book.
+1. [complete] Regenerating pages can leave stale page records attached to a book.
 2. Decodability is prompt-only and not validated.
 3. The Characters, Settings, and Illustrations generation buttons record job output but do not persist useful domain data.
 4. Reader and PDF exports omit selected page illustrations.
@@ -34,7 +34,7 @@ This plan addresses the issues found in the implementation audit:
 
 ### Work
 
-- Fix all current `pnpm lint` errors.
+- [complete] Fix all current `pnpm lint` errors.
 - Remove unused imports and obsolete eslint-disable comments where possible.
 - Replace `any` in migrations with explicit legacy payload helper types or `Record<string, unknown>` helpers.
 - Rename the local `module` binding in migration discovery to avoid Next's `no-assign-module-variable` rule.

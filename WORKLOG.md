@@ -9,3 +9,7 @@
 - Added regression coverage for exact page reconciliation and JSONL delete persistence.
 - `pnpm test` passes.
 - `pnpm lint` still reports pre-existing unrelated issues in `book-studio`, `style-library`, migrations, and a few test/helper files; this pass did not attempt to clear the whole baseline.
+- Marked the first ExecPlan issue complete in `PLAN.md`.
+- Started the Phase 1 lint-baseline item in `PLAN.md`.
+- Completed the Phase 1 lint-baseline item by removing the remaining lint errors and warnings in the touched files.
+- Verified `pnpm lint`, `pnpm test`, and `pnpm build` all pass.

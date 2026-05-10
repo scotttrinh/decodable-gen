@@ -96,22 +96,6 @@ export function BookStudio({ workspace, selectedBookId }: BookStudioProps) {
     illustrationNotes: selectedDraft?.illustrationNotes.join("\n") ?? "",
   })
 
-  React.useEffect(() => {
-    setFormState({
-      title: selectedBook?.title ?? "",
-      subtitle: selectedBook?.subtitle ?? "",
-      summary: selectedBook?.summary ?? "",
-      readingLevel: selectedBook?.readingLevel ?? "level-1",
-      phonicsFocus: selectedBook?.phonicsFocus.join(", ") ?? "",
-      vocabularyFocus: selectedBook?.vocabularyFocus.join(", ") ?? "",
-      targetPageCount: selectedBook?.targetPageCount ?? 6,
-      notes: selectedDraft?.notes ?? "",
-      outline: selectedDraft?.outline.join("\n") ?? "",
-      illustrationNotes: selectedDraft?.illustrationNotes.join("\n") ?? "",
-    })
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedBook?.id, selectedDraft?.id, selectedPages.length])
-
   if (!selectedBook) {
     return (
       <div className="grid min-h-[60vh] place-items-center rounded-3xl border bg-card p-10 text-center shadow-sm">

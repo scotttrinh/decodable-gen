@@ -15,14 +15,6 @@ import {
 import { toast } from "sonner"
 
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectSeparator,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
-import {
   createCharacterAction,
   createSettingAction,
   generateCharacterImageAction,

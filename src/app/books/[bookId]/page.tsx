@@ -25,7 +25,11 @@ export default async function BookEditorPage({
           Draft freely until you publish, then freeze a version and continue from the next edit.
         </p>
       </section>
-      <BookStudio workspace={workspace} selectedBookId={workspace.selectedBookId} />
+      <BookStudio
+        key={`${workspace.selectedBook.id}:${workspace.selectedDraft?.id ?? "draft"}`}
+        workspace={workspace}
+        selectedBookId={workspace.selectedBookId}
+      />
     </main>
   )
 }

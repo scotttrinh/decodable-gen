@@ -51,8 +51,3 @@ export function updateStyle(
     updatedAt: new Date().toISOString(),
   })
 }
-
-export function deleteStyle(workspace: Workspace, styleId: string) {
-  // Note: Repository doesn't have a delete yet, but we can implement it or just leave it for now.
-  // For now, let's see if we need it.
-}

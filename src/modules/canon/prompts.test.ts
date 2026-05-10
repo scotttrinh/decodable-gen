@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { composeDetailedPrompt, defaultCharacterLayout, defaultSettingLayout } from "./prompts"
+import { composeDetailedPrompt } from "./prompts"
 
 describe("composeDetailedPrompt", () => {
   it("composes a detailed character prompt with default layout", () => {
