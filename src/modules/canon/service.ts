@@ -311,6 +311,13 @@ export async function generateCharacterImage(
     source,
   })
 
+  if (options.mode === "adjust") {
+    return workspace.characters.upsert({
+      ...character,
+      updatedAt: now(),
+    })
+  }
+
   return workspace.characters.upsert({
     ...character,
     referenceImageUrl: savedImage?.url ?? character.referenceImageUrl,
@@ -455,6 +462,13 @@ export async function generateSettingImage(
     model: getAssetImageModelId(target),
     source,
   })
+
+  if (options.mode === "adjust") {
+    return workspace.settings.upsert({
+      ...setting,
+      updatedAt: now(),
+    })
+  }
 
   return workspace.settings.upsert({
     ...setting,

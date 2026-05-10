@@ -309,6 +309,9 @@ function AssetEditorPane({
                 Optional
               </Badge>
             </div>
+            <p className="mt-2 text-xs text-muted-foreground">
+              Adjust creates a candidate image and leaves the current reference unchanged until you promote it.
+            </p>
             <Textarea
               className="mt-3"
               value={editor.adjustments}
@@ -350,7 +353,7 @@ function AssetEditorPane({
                 </div>
               ) : (
                 <div className="grid h-80 place-items-center p-8 text-center text-sm text-muted-foreground">
-                  Generate and promote an image to set the canonical reference.
+                  Generate an image, then use a history item to promote a candidate to the canonical reference.
                 </div>
               )}
             </div>

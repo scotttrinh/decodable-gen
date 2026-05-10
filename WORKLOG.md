@@ -2,6 +2,9 @@
 
 ## 2026-05-10
 
+- Completed the Phase 7 asset adjustment/promotion semantics item by making `adjust` leave the canonical reference untouched, keeping the current reference pointer stable until explicit promotion, and adding regression tests for character, setting, and page illustration reference selection.
+- Verified the change with `pnpm test`, `pnpm lint`, and `pnpm build`.
+- Started the Phase 7 asset adjustment/promotion semantics item in `PLAN.md`; the current code still promotes adjusted character and setting generations to the canonical reference, so I’m tightening that behavior next.
 - Started the Phase 6 illustration-selection item in `PLAN.md` and am splitting thumbnail selection into a narrow mutation so it no longer saves unrelated page edits.
 - Completed the Phase 6 illustration-selection item by adding `selectPageIllustrationAction`, wiring `PageStudio` thumbnails to it, and covering the narrow-mutation and guardrail cases in workspace tests.
 - Verified the change with `pnpm test src/modules/workspace/workspace.test.ts`, `pnpm test`, `pnpm lint`, and `pnpm build`.
