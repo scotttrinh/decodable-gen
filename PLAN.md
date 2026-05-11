@@ -244,7 +244,7 @@ This plan addresses the issues found in the implementation audit:
 - Edit a page and save it.
 - Confirm validation status updates after the save.
 
-### Task 3.4: Surface Validation in Editor UI Without Polluting Child Reader
+### Task 3.4: Surface Validation in Editor UI Without Polluting Child Reader [complete]
 
 #### Scope
 

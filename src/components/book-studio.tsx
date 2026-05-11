@@ -37,7 +37,9 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Textarea } from "@/components/ui/textarea"
 import { toast } from "sonner"
 import { createBookStudioDraftPanelKey, createBookStudioFormState } from "@/components/book-studio-state"
+import { DecodabilitySummaryPanel } from "@/components/decodability-ui"
 import type { Book, Draft, Version } from "@/modules/book/types"
+import type { DecodabilityReport } from "@/modules/decodability/types"
 import type { BookWorkspaceView as BookWorkspace } from "@/modules/workspace/types"
 import type { GenerationStep } from "@/modules/generation/types"
 import { getReadingOrderPages } from "@/lib/booklet"
@@ -45,6 +47,7 @@ import { getReadingOrderPages } from "@/lib/booklet"
 type BookStudioProps = {
   workspace: BookWorkspace
   selectedBookId: string
+  decodability?: DecodabilityReport
 }
 type BookGenerationStep = GenerationStep
 
@@ -55,9 +58,10 @@ function activeVersions(versions: Version[], bookId: string) {
 type BookStudioDraftPanelProps = {
   selectedBook: Book
   selectedDraft?: Draft
+  decodability?: DecodabilityReport
 }
 
-function BookStudioDraftPanel({ selectedBook, selectedDraft }: BookStudioDraftPanelProps) {
+function BookStudioDraftPanel({ selectedBook, selectedDraft, decodability }: BookStudioDraftPanelProps) {
   const router = useRouter()
   const [isPending, startTransition] = React.useTransition()
   const [formState, setFormState] = React.useState(() => createBookStudioFormState(selectedBook, selectedDraft))
@@ -197,6 +201,7 @@ function BookStudioDraftPanel({ selectedBook, selectedDraft }: BookStudioDraftPa
           />
         </label>
       </section>
+      {decodability ? <DecodabilitySummaryPanel report={decodability} /> : null}
     </TabsContent>
   )
 }
@@ -210,7 +215,7 @@ const generationButtons: Array<{ step: BookGenerationStep; label: string }> = [
   { step: "illustrations", label: "Illustration Prompts" },
 ]
 
-export function BookStudio({ workspace, selectedBookId }: BookStudioProps) {
+export function BookStudio({ workspace, selectedBookId, decodability }: BookStudioProps) {
   const router = useRouter()
   const selectedBook = workspace.books.find((book) => book.id === selectedBookId) ?? workspace.selectedBook
   const selectedDraft = workspace.drafts.find((draft) => draft.id === selectedBook?.activeDraftId)
@@ -408,6 +413,7 @@ export function BookStudio({ workspace, selectedBookId }: BookStudioProps) {
             key={createBookStudioDraftPanelKey(selectedBook, selectedDraft)}
             selectedBook={selectedBook}
             selectedDraft={selectedDraft}
+            decodability={decodability}
           />
 
           <TabsContent value="pages" className="space-y-4">
@@ -430,15 +436,33 @@ export function BookStudio({ workspace, selectedBookId }: BookStudioProps) {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-	                    {selectedPages.map((page) => {
-	            	                      return (
-	                        <TableRow key={page.id}>
+                    {selectedPages.map((page) => {
+                      const pageReport = decodability?.pages.find(
+                        (report) => report.pageId === page.id,
+                      )
+                      return (
+                        <TableRow key={page.id}>
                           <TableCell className="align-top">
                             <div className="font-medium">{page.title}</div>
                             <div className="text-xs text-muted-foreground">Page {page.order}</div>
                           </TableCell>
                           <TableCell className="max-w-[24rem] align-top text-sm text-muted-foreground">
                             <p className="line-clamp-3">{page.text}</p>
+                            {pageReport ? (
+                              <div className="mt-2 flex flex-wrap items-center gap-2">
+                                <Badge
+                                  variant={pageReport.summary.status === "pass" ? "secondary" : "destructive"}
+                                  className="rounded-md"
+                                >
+                                  {pageReport.summary.label}
+                                </Badge>
+                                {pageReport.findings.length > 0 ? (
+                                  <span className="text-xs text-muted-foreground">
+                                    {pageReport.findings.length} flagged words
+                                  </span>
+                                ) : null}
+                              </div>
+                            ) : null}
                           </TableCell>
                           <TableCell className="align-top text-sm text-muted-foreground">
                             <div>{page.characterIds.length} characters</div>

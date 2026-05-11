@@ -1,4 +1,4 @@
-import React from "react"
+import { Children, isValidElement, type ReactElement, type ReactNode } from "react"
 import { describe, expect, it, vi } from "vitest"
 
 const navigationMocks = vi.hoisted(() => ({
@@ -11,6 +11,10 @@ const workspaceMocks = vi.hoisted(() => ({
   getWorkspace: vi.fn(),
 }))
 
+const componentMocks = vi.hoisted(() => ({
+  PageStudio: vi.fn(() => null),
+}))
+
 vi.mock("next/navigation", () => ({
   notFound: navigationMocks.notFound,
 }))
@@ -20,13 +24,34 @@ vi.mock("@/data/workspace-bootstrap", () => ({
 }))
 
 vi.mock("@/components/page-studio", () => ({
-  PageStudio: () => React.createElement("div"),
+  PageStudio: componentMocks.PageStudio,
 }))
 
 import PageStudioPage from "./page"
 import type { Book, Draft, Page } from "@/modules/book/types"
-import type { ValidatedBookSnapshot } from "@/modules/decodability/types"
+import type { DecodabilityPageReport, ValidatedBookSnapshot } from "@/modules/decodability/types"
 import type { BookWorkspaceView } from "@/modules/workspace/types"
+
+function findElementByType(
+  node: ReactNode,
+  type: unknown,
+): ReactElement<Record<string, unknown>> | undefined {
+  if (isValidElement(node)) {
+    if (node.type === type) {
+      return node as ReactElement<Record<string, unknown>>
+    }
+    return findElementByType((node.props as { children?: ReactNode }).children, type)
+  }
+
+  if (!Array.isArray(node)) return undefined
+
+  for (const child of Children.toArray(node)) {
+    const match = findElementByType(child, type)
+    if (match) return match
+  }
+
+  return undefined
+}
 
 function makeBook(overrides: Partial<Book> = {}): Book {
   return {
@@ -99,7 +124,25 @@ function makeWorkspace(currentPages: Page[], globalPages: Page[]) {
     settings: [],
     imageGenerations: [],
     decodability: {
-      pages: [],
+      pages: [
+        {
+          pageId: "page-a",
+          pageTitle: "Page A",
+          findings: [],
+          summary: {
+            status: "pass",
+            label: "Pass",
+            details: "No page issues found.",
+            counts: {
+              info: 0,
+              warning: 0,
+              error: 0,
+            },
+            flaggedPages: 0,
+            flaggedFindings: 0,
+          },
+        },
+      ],
       findings: [],
       summary: {
         status: "pass",
@@ -153,5 +196,21 @@ describe("PageStudioPage", () => {
       }),
     ).rejects.toThrow("NEXT_NOT_FOUND")
     expect(navigationMocks.notFound).toHaveBeenCalled()
+  })
+
+  it("passes the selected page decodability report to PageStudio", async () => {
+    const currentPage = makePage({ id: "page-a" })
+    workspaceMocks.getWorkspace.mockReturnValue(makeWorkspace([currentPage], [currentPage]))
+
+    const result = await PageStudioPage({
+      params: Promise.resolve({ bookId: "book-1", pageId: "page-a" }),
+    })
+
+    const pageStudio = findElementByType(result, componentMocks.PageStudio)
+    expect(pageStudio?.props.page).toBe(currentPage)
+
+    const decodability = pageStudio?.props.decodability as DecodabilityPageReport | undefined
+    expect(decodability?.pageId).toBe("page-a")
+    expect(decodability?.summary.status).toBe("pass")
   })
 })

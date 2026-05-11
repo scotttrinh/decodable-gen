@@ -40,7 +40,12 @@ export default async function PageStudioPage({
           </div>
         ) : null}
       </section>
-      <PageStudio key={page.id} workspace={workspace} page={page} />
+      <PageStudio
+        key={page.id}
+        workspace={workspace}
+        page={page}
+        decodability={snapshot.decodability.pages.find((report) => report.pageId === page.id)}
+      />
     </main>
   )
 }

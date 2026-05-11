@@ -2,6 +2,9 @@
 
 ## 2026-05-11
 
+- Started Task 3.4 validation UI surfacing in `PLAN.md`; checking the existing book overview, page studio, reader, and export paths so validation appears in editor contexts without leaking into the child-facing reader/PDF.
+- Completed Task 3.4 by passing derived decodability reports into Book Studio and Page Studio, adding editor-only summary/finding panels, and keeping reader/PDF output unchanged.
+- Verified the Task 3.4 change with `pnpm test 'src/app/books/[bookId]/pages/[pageId]/page.test.ts'`, `pnpm lint`, `pnpm test`, and `pnpm build`.
 - Started Task 3.3 validation refresh after generation and page saves in `PLAN.md`; checking the current derived decodability path so generated snapshots and manual saves expose fresh validation status without blocking edits.
 - Completed Task 3.3 by recording post-persist decodability summaries/findings in completed pages-generation job output and adding regression coverage that manual page saves refresh derived validation on the next snapshot read.
 - Verified the Task 3.3 change with `pnpm test src/modules/generation/service.test.ts`, `pnpm test src/modules/workspace/workspace.test.ts`, `pnpm lint`, `pnpm test`, and `pnpm build`.

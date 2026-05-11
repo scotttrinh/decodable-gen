@@ -14,17 +14,20 @@ import {
 } from "@/app/actions"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { DecodabilityPageFindings } from "@/components/decodability-ui"
 import { Input } from "@/components/ui/input"
 import { Separator } from "@/components/ui/separator"
 import { Textarea } from "@/components/ui/textarea"
 import { cn } from "@/lib/utils"
 import type { Page } from "@/modules/book/types"
+import type { DecodabilityPageReport } from "@/modules/decodability/types"
 import type { Illustration } from "@/modules/generation/types"
 import type { BookWorkspaceView as BookWorkspace } from "@/modules/workspace/types"
 
 type PageStudioProps = {
   workspace: BookWorkspace
   page: Page
+  decodability?: DecodabilityPageReport
 }
 
 function formatTimestamp(value: string) {
@@ -37,7 +40,7 @@ function formatTimestamp(value: string) {
   }).format(new Date(value))
 }
 
-export function PageStudio({ workspace, page }: PageStudioProps) {
+export function PageStudio({ workspace, page, decodability }: PageStudioProps) {
   const router = useRouter()
   const [isPending, startTransition] = React.useTransition()
 
@@ -164,6 +167,7 @@ export function PageStudio({ workspace, page }: PageStudioProps) {
       <div className="grid gap-4 xl:grid-cols-[20rem_minmax(0,1fr)_22rem]">
         {/* Left: text editing */}
         <div className="space-y-4">
+          <DecodabilityPageFindings report={decodability} />
           <section className="rounded-3xl border bg-card p-4 shadow-sm">
             <div className="mb-3 flex items-center gap-2">
               <ScrollTextIcon className="size-4 text-primary" aria-hidden="true" />

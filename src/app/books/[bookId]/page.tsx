@@ -42,6 +42,7 @@ export default async function BookEditorPage({
         key={`${workspace.selectedBook.id}:${workspace.selectedDraft?.id ?? "draft"}`}
         workspace={workspace}
         selectedBookId={workspace.selectedBookId}
+        decodability={snapshot?.decodability}
       />
     </main>
   )
