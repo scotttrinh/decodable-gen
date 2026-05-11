@@ -320,7 +320,7 @@ This plan addresses the issues found in the implementation audit:
 - Confirm settings appear in the world asset library and wizard cast list.
 - Confirm repeated clicks do not create obvious duplicates for the same named character/setting without user intent.
 
-### Task 4.3: Make Illustration Generation Button Honest
+### Task 4.3: Make Illustration Generation Button Honest [complete]
 
 #### Scope
 

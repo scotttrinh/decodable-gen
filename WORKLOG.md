@@ -2,6 +2,9 @@
 
 ## 2026-05-11
 
+- Started Task 4.3 illustration generation button honesty in `PLAN.md`; checking whether the current `Illustration Prompts` flow is fully honest, persisted, and covered by tests, then tightening any missing UI or regression coverage.
+- Added regression coverage that the book-level illustration step persists editable prompt notes without creating page `Illustration` records, matching the current `Illustration Prompts` UI label.
+- Completed Task 4.3 after verifying `pnpm test src/modules/generation/service.test.ts`, `pnpm lint`, `pnpm test`, and `pnpm build`.
 - Started Task 4.2 generated character/setting persistence in `PLAN.md`; checking the current generation service, canonical asset repositories, and UI messages to confirm whether the previous Phase 4 work fully satisfies the unmarked acceptance criteria.
 - Tightened Task 4.2 by making book-studio generation toasts report persisted character/setting creations and updates, and by adding explicit regression coverage that AI-supplied ids cannot collide with assets from another world.
 - Completed Task 4.2 after verifying `pnpm test src/modules/generation/service.test.ts`, `pnpm lint`, `pnpm test`, and `pnpm build`.

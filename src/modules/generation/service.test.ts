@@ -380,6 +380,7 @@ describe("generation service", () => {
 
     const result = await runGenerationStep(ws, snapshot!, "illustrations")
 
+    expect(ws.illustrations.findAll()).toEqual([])
     expect(result.snapshot.draft.illustrationNotes).toEqual([
       "Lantern glow by the window.",
       "Fox in the rain tunnel.",
