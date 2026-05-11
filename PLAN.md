@@ -254,7 +254,7 @@ Adjusting a character or setting image creates a new generation but also immedia
   - `mode: "generate"` creates a generation and may set it as reference if no reference exists or if explicitly requested.
   - `mode: "adjust"` creates a child generation with `parentGenerationId` but does not update `referenceImageUrl` or `latestImageGenerationId`.
  - [complete] Consider renaming `latestImageGenerationId` if it actually means "current reference generation id". If renaming is too broad, document its semantics and keep it as the current reference pointer.
-- Add an optional `promote?: boolean` flag if needed for first-run behavior.
+- [complete] Add an optional `promote?: boolean` flag if needed for first-run behavior.
 - Update UI copy:
   - "Generate" can say it sets the initial/current reference.
   - "Adjust" can say it creates a candidate.

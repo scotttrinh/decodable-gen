@@ -462,6 +462,7 @@ export async function updateSettingAction(input: {
 export async function generateCharacterImageAction(input: {
   characterId: string
   adjustments?: string
+  promote?: boolean
   mode?: "generate" | "adjust"
   name?: string
   description?: string
@@ -480,6 +481,7 @@ export async function generateCharacterImageAction(input: {
 export async function generateSettingImageAction(input: {
   settingId: string
   adjustments?: string
+  promote?: boolean
   mode?: "generate" | "adjust"
   name?: string
   description?: string

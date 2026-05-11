@@ -144,10 +144,12 @@ function AssetEditorPane({
   const generateSubject = (mode: "generate" | "adjust") => {
     if (!selectedSubject) return
     startTransition(async () => {
+      const promote = mode === "generate" && !selectedSubject.referenceImageGenerationId
       if (kind === "character") {
         await generateCharacterImageAction({
           characterId: selectedSubject.id,
           mode,
+          promote,
           adjustments: editor.adjustments,
           name: editor.name,
           description: editor.description,
@@ -158,6 +160,7 @@ function AssetEditorPane({
         await generateSettingImageAction({
           settingId: selectedSubject.id,
           mode,
+          promote,
           adjustments: editor.adjustments,
           name: editor.name,
           description: editor.description,
@@ -223,7 +226,7 @@ function AssetEditorPane({
               {selectedSubject?.name || `Untitled ${subjectTitle(kind)}`}
             </h2>
             <p className="max-w-3xl text-sm text-muted-foreground">
-              Edit the canonical asset here, then generate image history directly against the subject instead of a separate sheet blob.
+              Edit the canonical asset here. Generate creates history entries for the subject, and the first generated image becomes the reference until you promote a later candidate.
             </p>
           </div>
           <div className="flex flex-wrap gap-2">

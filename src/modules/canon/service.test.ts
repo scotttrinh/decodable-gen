@@ -142,6 +142,33 @@ describe("canon image generation", () => {
     expect(promoted).not.toHaveProperty("latestImageGenerationId")
   })
 
+  it("can generate a character candidate without promoting it when promote is false", async () => {
+    const ws = freshWorkspace()
+    ws.ensureSeeded()
+    const world = createWorld(ws, { name: "Moon Harbor" })
+    const character = createCharacter(ws, {
+      worldId: world.id,
+      name: "Iris",
+      description: "A lighthouse keeper.",
+      visualNotes: "Wears a brass lantern.",
+      continuityNotes: "Always stands by the sea wall.",
+    })
+
+    await generateCharacterImage(ws, character.id, { mode: "generate" })
+    const initial = ws.characters.find(character.id)
+
+    await generateCharacterImage(ws, character.id, { mode: "generate", promote: false })
+
+    const updated = ws.characters.find(character.id)
+    const generations = ws.imageGenerations.findAll().filter((entry) => entry.subjectId === character.id)
+
+    expect(initial?.referenceImageUrl).toBeDefined()
+    expect(updated?.referenceImageUrl).toBe(initial?.referenceImageUrl)
+    expect(updated?.referenceImageGenerationId).toBe(initial?.referenceImageGenerationId)
+    expect(generations).toHaveLength(2)
+    expect(generations[1]?.parentGenerationId).toBeUndefined()
+  })
+
   it("keeps adjusted setting images as candidates until they are promoted", async () => {
     const ws = freshWorkspace()
     ws.ensureSeeded()
@@ -181,5 +208,32 @@ describe("canon image generation", () => {
     expect(promoted.referenceImageUrl).toBe(adjustedGeneration!.imageUrl)
     expect(promoted.referenceImageGenerationId).toBe(adjustedGeneration!.id)
     expect(promoted).not.toHaveProperty("latestImageGenerationId")
+  })
+
+  it("can generate a setting candidate without promoting it when promote is false", async () => {
+    const ws = freshWorkspace()
+    ws.ensureSeeded()
+    const world = createWorld(ws, { name: "Moon Harbor" })
+    const setting = createSetting(ws, {
+      worldId: world.id,
+      name: "Harbor Dock",
+      description: "A windy dock at dawn.",
+      sensoryNotes: "Salt air and creaking ropes.",
+      continuityNotes: "Keep the ropes and mooring posts visible.",
+    })
+
+    await generateSettingImage(ws, setting.id, { mode: "generate" })
+    const initial = ws.settings.find(setting.id)
+
+    await generateSettingImage(ws, setting.id, { mode: "generate", promote: false })
+
+    const updated = ws.settings.find(setting.id)
+    const generations = ws.imageGenerations.findAll().filter((entry) => entry.subjectId === setting.id)
+
+    expect(initial?.referenceImageUrl).toBeDefined()
+    expect(updated?.referenceImageUrl).toBe(initial?.referenceImageUrl)
+    expect(updated?.referenceImageGenerationId).toBe(initial?.referenceImageGenerationId)
+    expect(generations).toHaveLength(2)
+    expect(generations[1]?.parentGenerationId).toBeUndefined()
   })
 })

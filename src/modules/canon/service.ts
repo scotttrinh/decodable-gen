@@ -183,6 +183,7 @@ export async function generateCharacterImage(
   characterId: string,
   options: {
     adjustments?: string
+    promote?: boolean
     mode?: "generate" | "adjust"
     name?: string
     description?: string
@@ -208,6 +209,7 @@ export async function generateCharacterImage(
     options.mode === "adjust" && referenceGenerationId
       ? workspace.imageGenerations.find(referenceGenerationId)
       : undefined
+  const shouldPromote = options.mode !== "adjust" && (options.promote ?? !referenceGenerationId)
 
   let generatedImageBytes: Uint8Array | undefined
   let mediaType = "image/png"
@@ -325,8 +327,8 @@ export async function generateCharacterImage(
 
   return workspace.characters.upsert({
     ...character,
-    referenceImageUrl: savedImage?.url ?? character.referenceImageUrl,
-    referenceImageGenerationId: generation.id,
+    referenceImageUrl: shouldPromote ? savedImage?.url ?? character.referenceImageUrl : character.referenceImageUrl,
+    referenceImageGenerationId: shouldPromote ? generation.id : character.referenceImageGenerationId,
     updatedAt: now(),
   })
 }
@@ -336,6 +338,7 @@ export async function generateSettingImage(
   settingId: string,
   options: {
     adjustments?: string
+    promote?: boolean
     mode?: "generate" | "adjust"
     name?: string
     description?: string
@@ -361,6 +364,7 @@ export async function generateSettingImage(
     options.mode === "adjust" && referenceGenerationId
       ? workspace.imageGenerations.find(referenceGenerationId)
       : undefined
+  const shouldPromote = options.mode !== "adjust" && (options.promote ?? !referenceGenerationId)
 
   let generatedImageBytes: Uint8Array | undefined
   let mediaType = "image/png"
@@ -478,8 +482,8 @@ export async function generateSettingImage(
 
   return workspace.settings.upsert({
     ...setting,
-    referenceImageUrl: savedImage?.url ?? setting.referenceImageUrl,
-    referenceImageGenerationId: generation.id,
+    referenceImageUrl: shouldPromote ? savedImage?.url ?? setting.referenceImageUrl : setting.referenceImageUrl,
+    referenceImageGenerationId: shouldPromote ? generation.id : setting.referenceImageGenerationId,
     updatedAt: now(),
   })
 }
