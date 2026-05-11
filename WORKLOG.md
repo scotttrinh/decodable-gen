@@ -2,6 +2,10 @@
 
 ## 2026-05-11
 
+- Started Task 2.3 tombstone semantics across persistence adapters in `PLAN.md`; checking JSONL reload, in-memory delete behavior, and migration/index handling before adding focused regression coverage.
+- Updated JSONL indexing so tombstoned records are removed from active ids while their latest revision remains tracked, and made the page book-id migration skip deleted page tombstones.
+- Added adapter regression coverage for JSONL `find`/`findAll` after reload, in-memory delete parity, revision history, active index ids, and migration tombstone handling.
+- Completed Task 2.3 after verifying `pnpm test src/data/adapters/jsonl/adapter.test.ts`, `pnpm lint`, `pnpm test`, and `pnpm build`.
 - Started Task 1.4 book editor state switching verification in `PLAN.md`; checking the current keyed `BookStudio` draft panel behavior and adding focused regression coverage if the existing tests only cover the initializer helper.
 - Added an explicit `createBookStudioDraftPanelKey` helper and regression tests proving selected book and draft changes produce distinct remount keys, so the overview form rehydrates from the newly selected book/draft instead of retaining stale local state.
 - Completed Task 1.4 after verifying `pnpm test src/components/book-studio-state.test.ts`, `pnpm test`, `pnpm build`, and `pnpm lint` all pass.

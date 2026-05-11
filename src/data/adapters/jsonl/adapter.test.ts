@@ -5,8 +5,29 @@ import { join } from "node:path"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 
 import { createJsonlAdapter } from "@/data/adapters/jsonl/adapter"
+import { createRecordRepository } from "@/data/adapters/jsonl/repository"
+import { createInMemoryAdapter } from "@/data/adapters/memory/adapter"
 import { createWorkspace } from "@/modules/workspace/facade"
 import { MigrationRunner } from "@/data/migrations/runner"
+import { migration as fixPageBookIdsMigration } from "@/data/migrations/20260509120000_fix_page_book_ids"
+
+type TestEntity = {
+  id: string
+  label: string
+}
+
+const testEntitySchema = {
+  parse(input: unknown): TestEntity {
+    if (!input || typeof input !== "object") {
+      throw new Error("Expected test entity payload")
+    }
+    const payload = input as Record<string, unknown>
+    return {
+      id: String(payload.id),
+      label: String(payload.label),
+    }
+  },
+}
 
 describe("jsonl adapter", () => {
   let tempDir: string
@@ -201,7 +222,7 @@ describe("jsonl adapter", () => {
     expect(data.drafts[0]).not.toHaveProperty("chapterOrder")
   })
 
-  it("keeps deleted entities out of findAll after a restart", async () => {
+  it("keeps deleted entities out of find and findAll after a restart", async () => {
     const ws = createWorkspace(createJsonlAdapter({ rootDir: tempDir, skipMigrationGuard: true }))
     ws.ensureSeeded()
     const book = ws.books.findAll()[0]
@@ -224,9 +245,56 @@ describe("jsonl adapter", () => {
     expect(ws.pages.findAll().some((page) => page.id === "page-temp")).toBe(true)
 
     ws.pages.delete("page-temp")
+    expect(ws.pages.find("page-temp")).toBeUndefined()
+
+    const recordsBeforeRestart = createJsonlAdapter({ rootDir: tempDir, skipMigrationGuard: true }).readRecords()
+    const pageHistory = recordsBeforeRestart.filter((record) => record.entityType === "page" && record.entityId === "page-temp")
+    expect(pageHistory).toHaveLength(2)
+    expect(pageHistory.at(-1)).toMatchObject({ revision: 2, deleted: true, payload: null })
+
+    const index = JSON.parse(readFileSync(join(tempDir, ".data", "index.json"), "utf8")) as {
+      entityIdsByType: { page?: string[] }
+      latestByEntityKey: Record<string, number>
+    }
+    expect(index.entityIdsByType.page ?? []).not.toContain("page-temp")
+    expect(index.latestByEntityKey["page:page-temp"]).toBe(2)
 
     const restarted = createWorkspace(createJsonlAdapter({ rootDir: tempDir, skipMigrationGuard: true }))
+    expect(restarted.pages.find("page-temp")).toBeUndefined()
     expect(restarted.pages.findAll().some((page) => page.id === "page-temp")).toBe(false)
+  })
+
+  it("keeps in-memory deletion behavior equivalent to JSONL repositories", () => {
+    const repo = createRecordRepository<TestEntity>(
+      createInMemoryAdapter(),
+      "style",
+      testEntitySchema,
+    )
+
+    repo.upsert({ id: "entity-temp", label: "Temporary" })
+    expect(repo.find("entity-temp")?.label).toBe("Temporary")
+    expect(repo.findAll().map((entity) => entity.id)).toContain("entity-temp")
+
+    expect(repo.delete("entity-temp")).toBe(true)
+    expect(repo.find("entity-temp")).toBeUndefined()
+    expect(repo.findAll().map((entity) => entity.id)).not.toContain("entity-temp")
+
+    repo.upsert({ id: "entity-temp", label: "Restored" })
+    expect(repo.find("entity-temp")?.label).toBe("Restored")
+  })
+
+  it("leaves page tombstones intact during page id migrations", () => {
+    const tombstone = {
+      entityType: "page" as const,
+      entityId: "page-deleted",
+      revision: 2,
+      timestamp: "2026-05-10T00:00:00.000Z",
+      payload: null,
+      deleted: true,
+    }
+
+    expect(fixPageBookIdsMigration.up([tombstone])).toEqual([tombstone])
+    expect(fixPageBookIdsMigration.down([tombstone])).toEqual([tombstone])
   })
 
   it("backfills canonical reference image generation ids during migration", async () => {

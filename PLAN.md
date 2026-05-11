@@ -113,7 +113,7 @@ This plan addresses the issues found in the implementation audit:
 - Updated page regeneration so stale page records are reconciled away when the latest generated page set changes.
 - This completed task records the behavior fix; persistence adapter coverage and exact snapshot assertions remain tracked below.
 
-### Task 2.3: Preserve Tombstone Semantics Across Persistence Adapters
+### Task 2.3: Preserve Tombstone Semantics Across Persistence Adapters [complete]
 
 #### Scope
 

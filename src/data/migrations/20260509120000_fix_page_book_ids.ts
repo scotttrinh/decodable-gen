@@ -13,7 +13,7 @@ export const migration: Migration = {
   description: "Fix pages whose bookId/worldId were set to AI-hallucinated values instead of real IDs.",
   up(records: JsonlRecord[]): JsonlRecord[] {
     return records.map((record) => {
-      if (record.entityType !== "page") return record
+      if (record.entityType !== "page" || record.deleted) return record
       const payload = record.payload as Record<string, unknown>
       if (payload.bookId !== STALE_BOOK_ID && payload.worldId !== STALE_WORLD_ID) return record
       return {
@@ -28,7 +28,7 @@ export const migration: Migration = {
   },
   down(records: JsonlRecord[]): JsonlRecord[] {
     return records.map((record) => {
-      if (record.entityType !== "page") return record
+      if (record.entityType !== "page" || record.deleted) return record
       const payload = record.payload as Record<string, unknown>
       if (payload.bookId !== CORRECT_BOOK_ID && payload.worldId !== CORRECT_WORLD_ID) return record
       return {
