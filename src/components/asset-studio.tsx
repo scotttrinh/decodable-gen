@@ -30,6 +30,11 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Separator } from "@/components/ui/separator"
 import { Textarea } from "@/components/ui/textarea"
+import {
+  getAssetStudioGenerationStatusLabel,
+  getAssetStudioGenerationToast,
+  getAssetStudioIntroCopy,
+} from "@/components/asset-studio-copy"
 import type { BookWorkspaceView as BookWorkspace } from "@/modules/workspace/types"
 import type { Character, ImageGeneration, Setting } from "@/modules/canon/types"
 
@@ -115,6 +120,7 @@ function AssetEditorPane({
     : []
 
   const currentReferenceImage = selectedSubject?.referenceImageUrl
+  const currentReferenceGenerationId = selectedSubject?.referenceImageGenerationId
 
   const saveSubject = () => {
     if (!selectedSubject) return
@@ -168,7 +174,7 @@ function AssetEditorPane({
           continuityNotes: editor.continuityNotes,
         })
       }
-      toast.success(mode === "adjust" ? "Image adjusted" : "Image generated")
+      toast.success(getAssetStudioGenerationToast(mode, promote))
       router.refresh()
     })
   }
@@ -225,9 +231,7 @@ function AssetEditorPane({
             <h2 className="break-words text-2xl font-semibold tracking-tight">
               {selectedSubject?.name || `Untitled ${subjectTitle(kind)}`}
             </h2>
-            <p className="max-w-3xl text-sm text-muted-foreground">
-              Edit the canonical asset here. Generate creates history entries for the subject, and the first generated image becomes the reference until you promote a later candidate.
-            </p>
+            <p className="max-w-3xl text-sm text-muted-foreground">{getAssetStudioIntroCopy(Boolean(currentReferenceImage))}</p>
           </div>
           <div className="flex flex-wrap gap-2">
             <Button variant="outline" size="sm" className="rounded-xl" onClick={saveSubject} disabled={isPending || !selectedSubject}>
@@ -383,6 +387,14 @@ function AssetEditorPane({
                     {generation.prompt ? (
                       <p className="mt-2 line-clamp-4 break-words text-xs text-muted-foreground">{generation.prompt}</p>
                     ) : null}
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      <Badge
+                        variant={generation.id === currentReferenceGenerationId ? "secondary" : "outline"}
+                        className="rounded-md"
+                      >
+                        {getAssetStudioGenerationStatusLabel(generation, currentReferenceGenerationId)}
+                      </Badge>
+                    </div>
                     {generation.imageUrl ? (
                       <div className="relative mt-3 h-28 w-full overflow-hidden rounded-xl border">
                         <Image

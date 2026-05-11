@@ -446,7 +446,7 @@ Research notes:
 
 Research note: page illustration generation already reads `referenceImageGenerationId` for selected characters/settings and does not scan the newest candidate generation. The remaining work is UI wording and regression coverage for the promotion contract.
 
-### Task 6.1: Finish Asset Generation and Promotion UI Semantics
+### Task 6.1: Finish Asset Generation and Promotion UI Semantics [complete]
 
 #### Scope
 

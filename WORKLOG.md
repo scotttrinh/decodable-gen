@@ -2,6 +2,9 @@
 
 ## 2026-05-11
 
+- Started Task 6.1 asset generation and promotion UI semantics in `PLAN.md`; checking the current copy and existing promotion behavior so the UI wording matches the implemented generate/adjust/reference contract.
+- Completed Task 6.1 by extracting asset-studio copy helpers, making the generate/adjust toasts honest about reference versus candidate outcomes, and labeling generation history entries as current reference, candidate, or generated.
+- Verified the Task 6.1 change with `pnpm test src/components/asset-studio-copy.test.ts src/modules/canon/service.test.ts src/modules/generation/page-illustration.test.ts`, `pnpm lint`, `pnpm test`, and `pnpm build`.
 - Started Task 5.1 selected illustration resolution in `PLAN.md`; checking the current reader, PDF export, and selection flow so I can reuse one resolver, inline image bytes where needed, and keep the selection mutation narrow.
 - Completed Task 5.1 by splitting page-illustration selection from filesystem image decoding, wiring the reader and PDF export to the same selected/latest resolver, switching `savePageAction` back to text/prompt/asset-only edits, and revalidating the relevant routes.
 - Verified Task 5.1 with `pnpm test -- 'src/app/books/[bookId]/reader/page.test.ts'`, `pnpm test`, `pnpm lint`, and `pnpm build`.
