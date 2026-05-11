@@ -350,9 +350,16 @@ This plan addresses the issues found in the implementation audit:
 - Click `Illustrations`.
 - Confirm the result is either real generated page illustrations visible in page studio or the UI no longer offers a misleading generation action.
 
-## Phase 5: Render Selected Illustrations in Reader and PDF
+## Phase 5: Complete the Selected Illustration Lifecycle
 
-### Task 5.1: Add Deterministic Selected Illustration Resolution
+This phase collapses the remaining selected-illustration work into one coherent slice: resolve the image once, use the same result in reader and PDF export, and keep thumbnail selection as a narrow mutation. It also absorbs the remaining useful Phase 6 coverage so the selected illustration path can be implemented and verified end to end.
+
+Research notes:
+
+- The project currently uses Vitest in a Node environment and does not have a DOM/component rendering test harness. Prefer resolver, service, page element-tree, PDF smoke, lint, and build coverage over adding a React test stack solely for this phase.
+- PDF export is currently text-only; `@react-pdf/renderer` is present but does not yet exercise image rendering.
+
+### Task 5.1: Resolve, Select, Render, and Export Page Illustrations
 
 #### Scope
 
@@ -362,103 +369,12 @@ This plan addresses the issues found in the implementation audit:
   - Fall back to latest generated illustration for that page.
   - Fall back to no image/placeholder.
 - Add graceful behavior for missing files.
-
-#### Acceptance Criteria
-
-- Selected id wins over latest generated illustration.
-- Missing selected id falls back to latest generated illustration.
-- Pages with no usable image return `undefined` or a documented placeholder.
-- Missing image files do not crash reader or PDF rendering.
-
-#### Automated Testing
-
-- Add a unit test for selected illustration resolution.
-- Cover selected id winning over latest.
-- Cover missing selected id falling back to latest.
-- Cover no image returning undefined.
-- Run `pnpm test`.
-
-#### Manual Testing
-
-- Generate two illustrations for one page.
-- Select the older one.
-- Confirm the resolver-backed UI paths use the selected older illustration in Tasks 5.2 and 5.3.
-
-### Task 5.2: Show Selected Illustrations in the Reader
-
-#### Scope
-
 - Update reader page cards to show selected illustrations.
 - Use accessible alt text.
 - Preserve a clean child-facing reading view.
-- Handle missing files gracefully.
-
-#### Acceptance Criteria
-
-- Reader shows the selected illustration for each page when one exists.
-- Reader falls back predictably when no illustration exists.
-- Images have useful alt text.
-- Missing image files do not crash the reader.
-
-#### Automated Testing
-
-- Add a reader/rendering test if the project has or adds a React test setup; otherwise cover the resolver and build at minimum.
-- Run `pnpm test`.
-- Run `pnpm build`.
-
-#### Manual Testing
-
-- Generate two illustrations for one page.
-- Select the older one.
-- Open the reader.
-- Confirm the selected older illustration appears.
-- Delete or temporarily move the underlying generated image file.
-- Confirm the reader fails gracefully rather than crashing.
-
-### Task 5.3: Include Selected Illustrations in PDF Export
-
-#### Scope
-
 - Update PDF rendering to include images.
 - If `@react-pdf/renderer` cannot fetch internal asset URLs reliably, resolve `imagePath` to local bytes/data URI before rendering.
 - Update booklet layout so illustrations and text fit a child-readable format.
-- Handle missing files gracefully.
-
-#### Acceptance Criteria
-
-- PDF export includes the same selected illustration shown in the reader.
-- PDF layout remains readable with both image and text.
-- Missing image files do not crash PDF export.
-
-#### Automated Testing
-
-- Add a PDF rendering test or snapshot-smoke test with a local generated asset.
-- Assert `renderBookPdfBuffer` produces a non-empty PDF without throwing.
-- Run `pnpm test`.
-- Run `pnpm build`.
-
-#### Manual Testing
-
-- Generate two illustrations for one page.
-- Select the older one.
-- Download/open the PDF.
-- Confirm the selected older illustration appears.
-- Delete or temporarily move the underlying generated image file.
-- Confirm PDF export fails gracefully rather than crashing.
-
-## Phase 6: Make Illustration Selection a Narrow Mutation
-
-### Task 6.1: Add Dedicated Illustration Selection Action [complete]
-
-#### Scope
-
-- Added a dedicated `selectPageIllustrationAction`.
-- This completed task establishes the narrow mutation entrypoint; validation, revalidation, and regression coverage remain tracked below.
-
-### Task 6.2: Keep Illustration Selection Narrow and Validated
-
-#### Scope
-
 - Keep the dedicated `selectPageIllustrationAction` schema:
   - `bookId`
   - `pageId`
@@ -472,6 +388,14 @@ This plan addresses the issues found in the implementation audit:
 
 #### Acceptance Criteria
 
+- Selected id wins over latest generated illustration.
+- Missing selected id falls back to latest generated illustration.
+- Pages with no usable image return `undefined` or a documented placeholder.
+- Reader shows the selected illustration for each page when one exists.
+- PDF export includes the same selected illustration shown in the reader.
+- PDF layout remains readable with both image and text.
+- Missing image files do not crash reader or PDF export.
+- Images have useful alt text.
 - Selecting an illustration cannot persist unrelated unsaved page edits.
 - Selecting an illustration from another page throws.
 - Selecting an illustration from another book throws.
@@ -479,30 +403,40 @@ This plan addresses the issues found in the implementation audit:
 
 #### Automated Testing
 
+- Add a unit test for selected illustration resolution covering selected id, latest fallback, and no usable image.
+- Add reader/page element-tree coverage if practical; otherwise cover the resolver and build at minimum.
+- Add a PDF rendering smoke test with a local generated asset and assert `renderBookPdfBuffer` produces a non-empty PDF without throwing.
 - Add or keep a unit test or server-action-adjacent service test confirming selection updates only `selectedIllustrationId` and preserves title/text/phonics/vocabulary/prompt.
 - Add or keep a test that selecting an illustration from a different page throws.
 - Add or keep a test that selecting an illustration from a different book throws.
 - Run `pnpm test`.
 - Run `pnpm lint`.
+- Run `pnpm build`.
 
 #### Manual Testing
 
+- Generate two illustrations for one page.
+- Select the older one.
+- Open the reader and confirm the selected older illustration appears.
+- Download/open the PDF and confirm the same selected older illustration appears.
+- Delete or temporarily move the underlying generated image file.
+- Confirm the reader and PDF export fail gracefully rather than crashing.
 - Edit page text in the text area but do not save it.
 - Select a different illustration thumbnail.
 - Refresh the page.
 - Confirm the illustration selection persisted, but the unsaved text edit did not.
 - Save text explicitly and confirm the text then persists.
 
-## Phase 7: Fix Asset Adjustment and Promotion Semantics
+## Phase 6: Finish Asset Reference Promotion Semantics
 
-### Task 7.1: Split Generate and Adjust Image Semantics [complete]
+### Completed Precursor: Split Generate and Adjust Image Semantics
 
 #### Scope
 
 - Updated `generateCharacterImage` and `generateSettingImage` to distinguish `mode: "generate"` from `mode: "adjust"`.
 - `mode: "adjust"` creates a child generation with `parentGenerationId` and does not update `referenceImageUrl` or `latestImageGenerationId`.
 
-### Task 7.2: Clarify Reference Promotion Controls [complete]
+### Completed Precursor: Clarify Reference Promotion Controls
 
 #### Scope
 
@@ -510,7 +444,9 @@ This plan addresses the issues found in the implementation audit:
 - Added an optional `promote?: boolean` flag if needed for first-run behavior.
 - This completed task records the service-level promotion controls; remaining UI copy and downstream reference usage are tracked below.
 
-### Task 7.3: Finish Asset Generation and Promotion UI Semantics
+Research note: page illustration generation already reads `referenceImageGenerationId` for selected characters/settings and does not scan the newest candidate generation. The remaining work is UI wording and regression coverage for the promotion contract.
+
+### Task 6.1: Finish Asset Generation and Promotion UI Semantics
 
 #### Scope
 
@@ -518,7 +454,7 @@ This plan addresses the issues found in the implementation audit:
   - `Generate` can say it sets the initial/current reference.
   - `Adjust` can say it creates a candidate.
   - `Use as Reference` is the only way to promote an adjusted candidate.
-- Ensure page illustration generation uses the promoted/current reference only.
+- Preserve page illustration generation's existing promoted/current reference behavior.
 
 #### Acceptance Criteria
 
@@ -549,9 +485,11 @@ This plan addresses the issues found in the implementation audit:
 - Confirm the current reference image changes only after promotion.
 - Generate a page illustration and confirm it uses the promoted reference.
 
-## Phase 8: Strengthen Wizard and Page Generation Contracts
+## Phase 7: Harden Wizard Page Generation Contracts
 
-### Task 8.1: Enforce Page Generation Schema and Identity Rules
+This phase combines schema enforcement, identity normalization, repair/reporting, and job-output observability for wizard page generation. The policy should be implemented in one pipeline rather than as separate one-line checks.
+
+### Task 7.1: Enforce, Normalize, Repair, and Report Generated Pages
 
 #### Scope
 
@@ -561,33 +499,6 @@ This plan addresses the issues found in the implementation audit:
   - Require `characterIds` and `settingIds` to be known ids from the book world or empty.
 - Sanitize generated ids and replace with app-owned ids where appropriate.
 - Ensure generated `draft.pageOrder` matches generated pages.
-
-#### Acceptance Criteria
-
-- Generated pages satisfy the selected page-count policy.
-- Generated pages have non-empty text, title, illustration prompt, phonics, and vocabulary fields.
-- Generated `characterIds` and `settingIds` reference known world assets or are removed.
-- Generated page ids are app-owned and safe to persist.
-- `draft.pageOrder` equals the final generated page ids in order.
-
-#### Automated Testing
-
-- Test page generation with unknown AI character ids and assert they are dropped or mapped only when a known id exists.
-- Test page generation with fewer/more pages than target and assert the chosen policy is applied.
-- Test generated `draft.pageOrder` equals the final generated page ids in order.
-- Run `pnpm test`.
-- Run `pnpm lint`.
-
-#### Manual Testing
-
-- Generate a wizard book with selected existing characters/settings.
-- Confirm generated pages link only to those known assets or intentionally none.
-- Confirm page count matches the selected target policy.
-
-### Task 8.2: Repair or Report Policy-Invalid Generated Output
-
-#### Scope
-
 - Add a retry or repair step for schema-valid but policy-invalid output:
   - wrong page count
   - unknown character/setting ids
@@ -597,6 +508,11 @@ This plan addresses the issues found in the implementation audit:
 
 #### Acceptance Criteria
 
+- Generated pages satisfy the selected page-count policy.
+- Generated pages have non-empty text, title, illustration prompt, phonics, and vocabulary fields.
+- Generated `characterIds` and `settingIds` reference known world assets or are removed.
+- Generated page ids are app-owned and safe to persist.
+- `draft.pageOrder` equals the final generated page ids in order.
 - Policy-invalid generated output is repaired, retried, or clearly reported.
 - Severe decodability failures are captured in job output or validation summary.
 - The book remains editable after repair/validation warnings.
@@ -604,6 +520,9 @@ This plan addresses the issues found in the implementation audit:
 
 #### Automated Testing
 
+- Test page generation with unknown AI character ids and assert they are dropped or mapped only when a known id exists.
+- Test page generation with fewer/more pages than target and assert the chosen policy is applied.
+- Test generated `draft.pageOrder` equals the final generated page ids in order.
 - Test severe decodability failures are captured in job output or validation summary.
 - Add tests for wrong page count, unknown asset ids, and empty text repair/report paths where practical.
 - Run `pnpm test`.
@@ -612,12 +531,16 @@ This plan addresses the issues found in the implementation audit:
 #### Manual Testing
 
 - Generate a wizard book with selected existing characters/settings.
+- Confirm generated pages link only to those known assets or intentionally none.
+- Confirm page count matches the selected target policy.
 - Confirm the overview validation summary appears immediately after generation.
 - Confirm the book is still editable after generation repair/validation warnings.
 
-## Phase 9: End-to-End Manual Readiness Pass
+## Phase 8: End-to-End Readiness and Documentation
 
-### Task 9.1: Run Full Local Workflow
+This phase is intentionally verification and documentation heavy. It should happen after the implementation phases land, and it is the right place to record intentional limitations instead of creating more code-only microtasks.
+
+### Task 8.1: Run Full Local Workflow and Document Remaining Limits
 
 #### Scope
 
@@ -633,6 +556,8 @@ This plan addresses the issues found in the implementation audit:
   - Export PDF.
   - Create a release candidate version.
   - Restore a version and verify data integrity.
+- Document any remaining limitations in `README.md` if they are intentional.
+- Keep the product description honest about OG-inspired support and deterministic validation.
 
 #### Acceptance Criteria
 
@@ -643,11 +568,13 @@ This plan addresses the issues found in the implementation audit:
 - Adjusted asset images do not become canonical until explicitly promoted.
 - No generation button gives a success toast without creating/updating the thing it claims to create/update.
 - Migration status reports no pending migrations for the local store used during testing.
+- README describes the app honestly as OG-inspired with deterministic validation support, not as a certified curriculum replacement.
+- Any intentionally deferred limitations are documented clearly enough for a future maintainer or user.
 
 #### Automated Testing
 
-- Run `pnpm lint`.
 - Run `pnpm test`.
+- Run `pnpm lint`.
 - Run `pnpm build`.
 - Run `pnpm migrate:status`.
 
@@ -655,26 +582,6 @@ This plan addresses the issues found in the implementation audit:
 
 - Execute the full workflow listed in scope.
 - Record any failures with reproduction steps.
-
-### Task 9.2: Document Intentional Remaining Limitations
-
-#### Scope
-
-- Document any remaining limitations in `README.md` if they are intentional.
-- Keep the product description honest about OG-inspired support and deterministic validation.
-
-#### Acceptance Criteria
-
-- README describes the app honestly as OG-inspired with deterministic validation support, not as a certified curriculum replacement.
-- Any intentionally deferred limitations are documented clearly enough for a future maintainer or user.
-
-#### Automated Testing
-
-- Run `pnpm lint`.
-- Run `pnpm build`.
-
-#### Manual Testing
-
 - Read the README from a new-user perspective.
 - Confirm setup, generation, validation, reader, export, and known-limitation guidance are accurate.
 
@@ -682,15 +589,14 @@ This plan addresses the issues found in the implementation audit:
 
 1. Phase 1: Clean lint baseline.
 2. Phase 2: Stale page deletion/reconciliation.
-3. Phase 6: Narrow illustration-selection mutation.
-4. Phase 7: Asset adjustment/promotion semantics.
-5. Phase 5: Reader/PDF selected illustration rendering.
-6. Phase 3: Decodability validation.
-7. Phase 8: Stronger wizard/page contracts.
-8. Phase 4: Persist real character/setting/illustration generation outputs.
-9. Phase 9: End-to-end manual readiness pass.
+3. Phase 3: Decodability validation.
+4. Phase 4: Persist real character/setting/illustration generation outputs.
+5. Phase 5: Complete the selected illustration lifecycle.
+6. Phase 6: Finish asset reference promotion semantics.
+7. Phase 7: Harden wizard page generation contracts.
+8. Phase 8: End-to-end readiness and documentation.
 
-The ordering intentionally fixes data correctness and mutation hazards before adding richer validation and export behavior.
+The ordering keeps already-completed phases in historical order, then groups remaining work by feature surface: selected illustrations, asset promotion, generation contracts, and final readiness.
 
 ## Completion Definition
 
