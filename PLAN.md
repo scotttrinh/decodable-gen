@@ -138,7 +138,7 @@ This plan addresses the issues found in the implementation audit:
 
 - Not required beyond the end-to-end regeneration check in Task 2.4.
 
-### Task 2.4: Reconcile Generated Pages Exactly to Latest Snapshot
+### Task 2.4: Reconcile Generated Pages Exactly to Latest Snapshot [complete]
 
 #### Scope
 

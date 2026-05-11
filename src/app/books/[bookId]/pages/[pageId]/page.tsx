@@ -14,8 +14,8 @@ export default async function PageStudioPage({
   const { bookId, pageId } = await params
   const workspace = ws.view(bookId)
   const snapshot = ws.bookSnapshot(bookId)
-  if (!workspace.selectedBook) notFound()
-  const page = workspace.pages.find((p) => p.id === pageId)
+  if (!workspace.selectedBook || !snapshot) notFound()
+  const page = snapshot.pages.find((p) => p.id === pageId)
   if (!page) notFound()
 
   return (

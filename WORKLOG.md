@@ -2,6 +2,10 @@
 
 ## 2026-05-11
 
+- Started Task 2.4 exact generated-page reconciliation in `PLAN.md`; checking existing reconciliation behavior and tightening any missing coverage for canonical snapshots, draft page order, and old page visibility.
+- Tightened the page studio route to resolve pages from `bookSnapshot(bookId).pages` instead of the global workspace page list, so stale or cross-book page URLs are not renderable after reconciliation.
+- Added a Page Studio route regression test for stale page ids that still appear in the broader workspace page list but are no longer in the canonical book snapshot.
+- Completed Task 2.4 after verifying `pnpm test 'src/app/books/[bookId]/pages/[pageId]/page.test.ts' src/modules/workspace/workspace.test.ts src/modules/generation/service.test.ts`, `pnpm lint`, `pnpm test`, and `pnpm build`.
 - Started Task 2.3 tombstone semantics across persistence adapters in `PLAN.md`; checking JSONL reload, in-memory delete behavior, and migration/index handling before adding focused regression coverage.
 - Updated JSONL indexing so tombstoned records are removed from active ids while their latest revision remains tracked, and made the page book-id migration skip deleted page tombstones.
 - Added adapter regression coverage for JSONL `find`/`findAll` after reload, in-memory delete parity, revision history, active index ids, and migration tombstone handling.
