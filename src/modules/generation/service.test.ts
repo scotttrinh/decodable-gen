@@ -188,6 +188,14 @@ describe("generation service", () => {
     const ws = freshWorkspace()
     ws.ensureSeeded()
     const world = createWorld(ws, { name: "Moon Harbor" })
+    const otherWorld = createWorld(ws, { name: "Other Harbor" })
+    const otherWorldCharacter = createCharacter(ws, {
+      worldId: otherWorld.id,
+      name: "Pip",
+      description: "A character from another world.",
+      visualNotes: "Green cloak.",
+      continuityNotes: "Never appears in Moon Harbor.",
+    })
     const existing = createCharacter(ws, {
       worldId: world.id,
       name: "Milo",
@@ -210,7 +218,7 @@ describe("generation service", () => {
             continuityNotes: "Always keeps the lantern close.",
           },
           {
-            id: "ai-character-pip",
+            id: otherWorldCharacter.id,
             worldId: "other-world",
             name: "Pip",
             description: "A small helper.",
@@ -245,6 +253,8 @@ describe("generation service", () => {
       "An updated lantern keeper.",
     )
     expect(worldCharacters.find((character) => character.name === "Pip")?.worldId).toBe(world.id)
+    expect(worldCharacters.find((character) => character.name === "Pip")?.id).not.toBe(otherWorldCharacter.id)
+    expect(ws.characters.find(otherWorldCharacter.id)).toEqual(otherWorldCharacter)
     expect(ws.characters.find("ai-character-milo")).toBeUndefined()
     expect(output.characters).toHaveLength(2)
     expect(output.characters[0]).toEqual(
@@ -257,7 +267,7 @@ describe("generation service", () => {
     )
     expect(output.characters[1]).toEqual(
       expect.objectContaining({
-        suggestedId: "ai-character-pip",
+        suggestedId: otherWorldCharacter.id,
         action: "created",
         name: "Pip",
       }),
@@ -268,6 +278,14 @@ describe("generation service", () => {
     const ws = freshWorkspace()
     ws.ensureSeeded()
     const world = createWorld(ws, { name: "Moon Harbor" })
+    const otherWorld = createWorld(ws, { name: "Other Harbor" })
+    const otherWorldSetting = createSetting(ws, {
+      worldId: otherWorld.id,
+      name: "Lighthouse Bay",
+      description: "A bay from another world.",
+      sensoryNotes: "Cold fog.",
+      continuityNotes: "Keep separate from Moon Harbor.",
+    })
     const existing = createSetting(ws, {
       worldId: world.id,
       name: "Harbor Dock",
@@ -289,7 +307,7 @@ describe("generation service", () => {
             continuityNotes: "Show the mooring posts and waterline.",
           },
           {
-            id: "ai-setting-lighthouse",
+            id: otherWorldSetting.id,
             worldId: "other-world",
             name: "Lighthouse Bay",
             description: "A bay with a tall lighthouse.",
@@ -323,6 +341,8 @@ describe("generation service", () => {
       "A calmer dock with morning light.",
     )
     expect(worldSettings.find((setting) => setting.name === "Lighthouse Bay")?.worldId).toBe(world.id)
+    expect(worldSettings.find((setting) => setting.name === "Lighthouse Bay")?.id).not.toBe(otherWorldSetting.id)
+    expect(ws.settings.find(otherWorldSetting.id)).toEqual(otherWorldSetting)
     expect(ws.settings.find("ai-setting-harbor-dock")).toBeUndefined()
     expect(output.settings).toHaveLength(2)
     expect(output.settings[0]).toEqual(
@@ -335,7 +355,7 @@ describe("generation service", () => {
     )
     expect(output.settings[1]).toEqual(
       expect.objectContaining({
-        suggestedId: "ai-setting-lighthouse",
+        suggestedId: otherWorldSetting.id,
         action: "created",
         name: "Lighthouse Bay",
       }),

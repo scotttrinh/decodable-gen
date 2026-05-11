@@ -284,7 +284,7 @@ This plan addresses the issues found in the implementation audit:
   - `Illustrations`: generate actual page illustration records or be renamed to `Plan Illustration Prompts` if no images are generated.
 - This completed task defines intended behavior; persistence and UI implementation remain tracked below.
 
-### Task 4.2: Persist Generated Characters and Settings as Canonical World Assets
+### Task 4.2: Persist Generated Characters and Settings as Canonical World Assets [complete]
 
 #### Scope
 

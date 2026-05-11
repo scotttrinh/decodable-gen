@@ -2,6 +2,9 @@
 
 ## 2026-05-11
 
+- Started Task 4.2 generated character/setting persistence in `PLAN.md`; checking the current generation service, canonical asset repositories, and UI messages to confirm whether the previous Phase 4 work fully satisfies the unmarked acceptance criteria.
+- Tightened Task 4.2 by making book-studio generation toasts report persisted character/setting creations and updates, and by adding explicit regression coverage that AI-supplied ids cannot collide with assets from another world.
+- Completed Task 4.2 after verifying `pnpm test src/modules/generation/service.test.ts`, `pnpm lint`, `pnpm test`, and `pnpm build`.
 - Started Task 3.4 validation UI surfacing in `PLAN.md`; checking the existing book overview, page studio, reader, and export paths so validation appears in editor contexts without leaking into the child-facing reader/PDF.
 - Completed Task 3.4 by passing derived decodability reports into Book Studio and Page Studio, adding editor-only summary/finding panels, and keeping reader/PDF output unchanged.
 - Verified the Task 3.4 change with `pnpm test 'src/app/books/[bookId]/pages/[pageId]/page.test.ts'`, `pnpm lint`, `pnpm test`, and `pnpm build`.

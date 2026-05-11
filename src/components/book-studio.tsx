@@ -215,6 +215,34 @@ const generationButtons: Array<{ step: BookGenerationStep; label: string }> = [
   { step: "illustrations", label: "Illustration Prompts" },
 ]
 
+type GeneratedAssetMapping = {
+  action?: string
+  name?: string
+  persistedId?: string
+}
+
+function generationToastMessage(
+  step: BookGenerationStep,
+  label: string,
+  result: Awaited<ReturnType<typeof generateStepAction>>,
+) {
+  const output = result.job.output
+  if (step === "characters" && output && typeof output === "object" && "characters" in output) {
+    const characters = (output as { characters?: GeneratedAssetMapping[] }).characters ?? []
+    const created = characters.filter((character) => character.action === "created").length
+    const updated = characters.filter((character) => character.action === "updated").length
+    return `Saved ${characters.length} world character${characters.length === 1 ? "" : "s"} (${created} created, ${updated} updated)`
+  }
+  if (step === "settings" && output && typeof output === "object" && "settings" in output) {
+    const settings = (output as { settings?: GeneratedAssetMapping[] }).settings ?? []
+    const created = settings.filter((setting) => setting.action === "created").length
+    const updated = settings.filter((setting) => setting.action === "updated").length
+    return `Saved ${settings.length} world setting${settings.length === 1 ? "" : "s"} (${created} created, ${updated} updated)`
+  }
+  if (step === "illustrations") return "Planned editable illustration prompts"
+  return `Generated ${label.toLowerCase()}`
+}
+
 export function BookStudio({ workspace, selectedBookId, decodability }: BookStudioProps) {
   const router = useRouter()
   const selectedBook = workspace.books.find((book) => book.id === selectedBookId) ?? workspace.selectedBook
@@ -255,9 +283,9 @@ export function BookStudio({ workspace, selectedBookId, decodability }: BookStud
 
   const generate = (step: BookGenerationStep) => {
     startTransition(async () => {
-      await generateStepAction({ bookId: selectedBook.id, step })
+      const result = await generateStepAction({ bookId: selectedBook.id, step })
       const label = generationButtons.find((entry) => entry.step === step)?.label ?? step
-      toast.success(`Generated ${label.toLowerCase()}`)
+      toast.success(generationToastMessage(step, label, result))
       router.refresh()
     })
   }
