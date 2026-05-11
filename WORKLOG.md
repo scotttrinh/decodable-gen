@@ -2,6 +2,9 @@
 
 ## 2026-05-11
 
+- Started Task 3.3 validation refresh after generation and page saves in `PLAN.md`; checking the current derived decodability path so generated snapshots and manual saves expose fresh validation status without blocking edits.
+- Completed Task 3.3 by recording post-persist decodability summaries/findings in completed pages-generation job output and adding regression coverage that manual page saves refresh derived validation on the next snapshot read.
+- Verified the Task 3.3 change with `pnpm test src/modules/generation/service.test.ts`, `pnpm test src/modules/workspace/workspace.test.ts`, `pnpm lint`, `pnpm test`, and `pnpm build`.
 - Started Task 3.2 validation-model completion in `PLAN.md`; checking the existing deterministic decodability module against the required report shape, word normalization, repeated-token handling, explicit vocabulary policy, and proper-name policy before tightening tests or implementation.
 - Tightened proper-name validation so only page-selected character and setting names are allowed automatically; known but unselected world asset names now produce explicit `proper-noun` findings.
 - Added decodability tests for selected character/setting allowances and unselected proper-noun findings, and verified the focused suite with `pnpm test src/modules/decodability/service.test.ts`.

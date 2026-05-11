@@ -213,7 +213,7 @@ This plan addresses the issues found in the implementation audit:
 
 - Not required until validation is wired into generation and UI in Tasks 3.3 and 3.4.
 
-### Task 3.3: Run Validation After Page Generation and Page Saves
+### Task 3.3: Run Validation After Page Generation and Page Saves [complete]
 
 #### Scope
 

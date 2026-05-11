@@ -3,6 +3,7 @@ import { z } from "zod"
 
 import { readingLevelSchema, type BookSnapshot } from "@/modules/book/types"
 import { pageSchema } from "@/modules/book/types"
+import type { DecodabilityReport } from "@/modules/decodability/types"
 import { type GenerationJob, type GenerationStep } from "@/modules/generation/types"
 import {
   getGenerationModel,
@@ -130,6 +131,27 @@ function combineSnapshot(snapshot: BookSnapshot, patch: Partial<BookSnapshot>): 
     characters: patch.characters ?? snapshot.characters,
     settings: patch.settings ?? snapshot.settings,
     imageGenerations: patch.imageGenerations ?? snapshot.imageGenerations,
+  }
+}
+
+function addValidationOutput(output: unknown, decodability: DecodabilityReport) {
+  const validationOutput = {
+    decodability: {
+      summary: decodability.summary,
+      findings: decodability.findings,
+    },
+  }
+
+  if (output && typeof output === "object" && !Array.isArray(output)) {
+    return {
+      ...output,
+      ...validationOutput,
+    }
+  }
+
+  return {
+    result: output,
+    ...validationOutput,
   }
 }
 
@@ -530,28 +552,26 @@ export async function runGenerationStep(
     output = generated.output
   }
 
-  const completedJob: GenerationJob = {
-    ...job,
-    output,
-    status: "complete",
-    updatedAt: now(),
-  }
-  recordGenerationJob(workspace, completedJob)
-  saveBookSnapshot(workspace, {
+  const savedSnapshot = saveBookSnapshot(workspace, {
     ...resultSnapshot,
     book: {
       ...resultSnapshot.book,
       status: "draft",
     },
   })
+  const persistedSnapshot = workspace.bookSnapshot(resultSnapshot.book.id)
+  const completedJob: GenerationJob = {
+    ...job,
+    output:
+      step === "pages" && persistedSnapshot
+        ? addValidationOutput(output, persistedSnapshot.decodability)
+        : output,
+    status: "complete",
+    updatedAt: now(),
+  }
+  recordGenerationJob(workspace, completedJob)
   return {
-    snapshot: {
-      ...resultSnapshot,
-      book: {
-        ...resultSnapshot.book,
-        status: "draft",
-      },
-    },
+    snapshot: persistedSnapshot ?? savedSnapshot,
     job: completedJob,
   }
 }

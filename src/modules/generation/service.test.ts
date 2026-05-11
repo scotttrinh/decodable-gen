@@ -136,6 +136,54 @@ describe("generation service", () => {
     expect(ws.pages.find("page-3")).toBeUndefined()
   })
 
+  it("records decodability validation in the completed pages generation job", async () => {
+    const ws = freshWorkspace()
+    ws.ensureSeeded()
+    const book = createBook(ws, {
+      title: "Validation Job Output",
+      phonicsFocus: ["short a"],
+    })
+    const snapshot = ws.bookSnapshot(book.id)!
+
+    aiMocks.generateObject.mockResolvedValueOnce({
+      object: {
+        pages: [
+          {
+            id: "page-validation",
+            bookId: book.id,
+            worldId: snapshot.world.id,
+            order: 1,
+            title: "Train",
+            text: "Train train.",
+            phonics: ["short a"],
+            vocabulary: [],
+            illustrationPrompt: "A train on a track.",
+            characterIds: [],
+            settingIds: [],
+          },
+        ],
+      },
+      usage: undefined,
+      finishReason: "stop",
+    })
+
+    const result = await runGenerationStep(ws, snapshot, "pages")
+    const output = result.job.output as {
+      pages: Page[]
+      decodability: {
+        summary: { status: string; flaggedFindings: number }
+        findings: Array<{ normalizedWord: string; reason: string }>
+      }
+    }
+
+    expect(output.pages.map((page) => page.id)).toEqual(["page-validation"])
+    expect(output.decodability.summary.status).toBe("needs-review")
+    expect(output.decodability.summary.flaggedFindings).toBeGreaterThan(0)
+    expect(output.decodability.findings.some((finding) => finding.normalizedWord === "train")).toBe(true)
+    expect(ws.generationJobs.find(result.job.id)?.output).toEqual(result.job.output)
+    expect(ws.bookSnapshot(book.id)?.decodability.summary.status).toBe("needs-review")
+  })
+
   it("persists generated characters as canonical world assets", async () => {
     const ws = freshWorkspace()
     ws.ensureSeeded()

@@ -8,6 +8,7 @@ import {
   restoreVersion,
   saveBookSnapshot,
   selectPageIllustration,
+  updatePage,
 } from "@/modules/book/service"
 import { createWorld } from "@/modules/world/service"
 import { createCharacter, createSetting } from "@/modules/canon/service"
@@ -203,6 +204,43 @@ describe("workspace", () => {
     expect(after?.pages[0].characterIds).toEqual(page.characterIds)
     expect(after?.pages[0].settingIds).toEqual(page.settingIds)
     expect(after?.pages[0].settingDescription).toBe(page.settingDescription)
+  })
+
+  it("refreshes derived decodability after manual page text saves", () => {
+    const ws = freshWorkspace()
+    ws.ensureSeeded()
+    const book = createBook(ws, {
+      title: "Manual Validation Refresh",
+      phonicsFocus: ["short a"],
+    })
+    const snapshot = ws.bookSnapshot(book.id)!
+    const page = makePage({
+      id: "page-1",
+      bookId: book.id,
+      worldId: snapshot.world.id,
+      order: 1,
+      title: "Train",
+      text: "Train train.",
+      phonics: ["short a"],
+    })
+
+    saveBookSnapshot(ws, {
+      ...snapshot,
+      pages: [page],
+    })
+
+    expect(ws.bookSnapshot(book.id)?.decodability.summary.status).toBe("needs-review")
+
+    updatePage(ws, book.id, page.id, {
+      title: "A",
+      text: "A.",
+      phonics: ["short a"],
+    })
+
+    const refreshed = ws.bookSnapshot(book.id)
+    expect(refreshed?.pages[0].text).toBe("A.")
+    expect(refreshed?.decodability.summary.status).toBe("pass")
+    expect(refreshed?.decodability.findings).toEqual([])
   })
 
   it("rejects illustration selections from another page or book", () => {
