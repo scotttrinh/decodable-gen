@@ -11,6 +11,8 @@ export const characterSchema = z.object({
   visualNotes: z.string(),
   continuityNotes: z.string(),
   referenceImageUrl: z.string().optional(),
+  referenceImageGenerationId: z.string().optional(),
+  // Legacy alias retained for backward compatibility with older JSONL payloads.
   latestImageGenerationId: z.string().optional(),
   createdAt: isoTimestampSchema,
   updatedAt: isoTimestampSchema,
@@ -24,6 +26,8 @@ export const settingSchema = z.object({
   sensoryNotes: z.string(),
   continuityNotes: z.string(),
   referenceImageUrl: z.string().optional(),
+  referenceImageGenerationId: z.string().optional(),
+  // Legacy alias retained for backward compatibility with older JSONL payloads.
   latestImageGenerationId: z.string().optional(),
   createdAt: isoTimestampSchema,
   updatedAt: isoTimestampSchema,
@@ -48,3 +52,12 @@ export const imageGenerationSchema = z.object({
 export type Character = z.infer<typeof characterSchema>
 export type Setting = z.infer<typeof settingSchema>
 export type ImageGeneration = z.infer<typeof imageGenerationSchema>
+
+export type ReferenceImageGenerationPointer = {
+  referenceImageGenerationId?: string
+  latestImageGenerationId?: string
+}
+
+export function getReferenceImageGenerationId(subject: ReferenceImageGenerationPointer) {
+  return subject.referenceImageGenerationId ?? subject.latestImageGenerationId
+}

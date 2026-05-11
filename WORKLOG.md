@@ -1,5 +1,11 @@
 # Work Log
 
+## 2026-05-11
+
+- Started the Phase 7 image-reference naming item in `PLAN.md` and am renaming the canon field to better reflect that it stores the current reference generation, while keeping backward compatibility for existing JSONL data.
+- Completed the Phase 7 image-reference naming item by introducing `referenceImageGenerationId` as the canonical field, keeping `latestImageGenerationId` as a legacy alias, and updating generation/page-illustration code plus migration and seed data to preserve compatibility.
+- Verified the change with `pnpm test src/modules/canon/service.test.ts src/modules/generation/page-illustration.test.ts`, `pnpm lint`, `pnpm test`, and `pnpm build`.
+
 ## 2026-05-10
 
 - Completed the Phase 7 asset adjustment/promotion semantics item by making `adjust` leave the canonical reference untouched, keeping the current reference pointer stable until explicit promotion, and adding regression tests for character, setting, and page illustration reference selection.

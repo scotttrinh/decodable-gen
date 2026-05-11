@@ -70,6 +70,7 @@ function normalizeLegacyAssetProject(record: JsonlRecord, worldId: string): Json
             continuityNotes: typeof raw.continuityNotes === "string" ? raw.continuityNotes : "",
             styleGuide: typeof raw.styleGuide === "string" ? raw.styleGuide : undefined,
             referenceImageUrl: imageUrl,
+            referenceImageGenerationId: imageUrl ? latestImageGenerationId : undefined,
             latestImageGenerationId: imageUrl ? latestImageGenerationId : undefined,
             createdAt,
             updatedAt: record.timestamp,
@@ -89,6 +90,7 @@ function normalizeLegacyAssetProject(record: JsonlRecord, worldId: string): Json
             continuityNotes: typeof raw.continuityNotes === "string" ? raw.continuityNotes : "",
             styleGuide: typeof raw.styleGuide === "string" ? raw.styleGuide : undefined,
             referenceImageUrl: imageUrl,
+            referenceImageGenerationId: imageUrl ? latestImageGenerationId : undefined,
             latestImageGenerationId: imageUrl ? latestImageGenerationId : undefined,
             createdAt,
             updatedAt: record.timestamp,
@@ -228,6 +230,12 @@ function normalizeVersionPayload(payload: unknown, { records, record }: { record
             typeof rawCharacter.referenceImageUrl === "string"
               ? rawCharacter.referenceImageUrl
               : undefined,
+          referenceImageGenerationId:
+            typeof rawCharacter.referenceImageGenerationId === "string"
+              ? rawCharacter.referenceImageGenerationId
+              : typeof rawCharacter.latestImageGenerationId === "string"
+                ? rawCharacter.latestImageGenerationId
+                : undefined,
           latestImageGenerationId:
             typeof rawCharacter.latestImageGenerationId === "string"
               ? rawCharacter.latestImageGenerationId
@@ -251,6 +259,12 @@ function normalizeVersionPayload(payload: unknown, { records, record }: { record
             typeof rawSetting.referenceImageUrl === "string"
               ? rawSetting.referenceImageUrl
               : undefined,
+          referenceImageGenerationId:
+            typeof rawSetting.referenceImageGenerationId === "string"
+              ? rawSetting.referenceImageGenerationId
+              : typeof rawSetting.latestImageGenerationId === "string"
+                ? rawSetting.latestImageGenerationId
+                : undefined,
           latestImageGenerationId:
             typeof rawSetting.latestImageGenerationId === "string"
               ? rawSetting.latestImageGenerationId
