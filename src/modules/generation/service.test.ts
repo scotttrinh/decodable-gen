@@ -126,38 +126,75 @@ describe("generation service", () => {
 
     const result = await runGenerationStep(ws, ws.bookSnapshot(book.id)!, "pages")
 
-    expect(result.snapshot.pages.map((page) => page.id)).toEqual(["page-a"])
-    expect(ws.bookSnapshot(book.id)?.pages.map((page) => page.id)).toEqual(["page-a"])
-    expect(ws.pages.findAll().filter((page) => page.bookId === book.id).map((page) => page.id)).toEqual([
-      "page-a",
-    ])
+    expect(result.snapshot.pages).toHaveLength(book.targetPageCount)
+    expect(result.snapshot.pages[0]).toEqual(
+      expect.objectContaining({
+        title: "A",
+        text: "A",
+        bookId: book.id,
+        worldId: initialSnapshot!.world.id,
+        order: 1,
+      }),
+    )
+    expect(result.snapshot.pages[0].id).not.toBe("page-a")
+    expect(ws.bookSnapshot(book.id)?.pages).toHaveLength(book.targetPageCount)
+    expect(ws.pages.findAll().filter((page) => page.bookId === book.id)).toHaveLength(book.targetPageCount)
     expect(ws.pages.find("page-1")).toBeUndefined()
     expect(ws.pages.find("page-2")).toBeUndefined()
     expect(ws.pages.find("page-3")).toBeUndefined()
   })
 
-  it("records decodability validation in the completed pages generation job", async () => {
+  it("repairs policy-invalid pages output while recording validation and repair metadata", async () => {
     const ws = freshWorkspace()
     ws.ensureSeeded()
     const book = createBook(ws, {
       title: "Validation Job Output",
       phonicsFocus: ["short a"],
+      targetPageCount: 4,
     })
     const snapshot = ws.bookSnapshot(book.id)!
+    const otherWorld = createWorld(ws, { name: "Other World" })
+    const otherWorldCharacter = createCharacter(ws, {
+      worldId: otherWorld.id,
+      name: "Pip",
+      description: "A character from another world.",
+      visualNotes: "Green cloak.",
+      continuityNotes: "Never appears in Validation Job Output.",
+    })
+    const otherWorldSetting = createSetting(ws, {
+      worldId: otherWorld.id,
+      name: "Bay",
+      description: "A setting from another world.",
+      sensoryNotes: "Blue water.",
+      continuityNotes: "Never appears in Validation Job Output.",
+    })
 
     aiMocks.generateObject.mockResolvedValueOnce({
       object: {
         pages: [
           {
-            id: "page-validation",
+            id: "page-validation-a",
             bookId: book.id,
             worldId: snapshot.world.id,
             order: 1,
             title: "Train",
             text: "Train train.",
             phonics: ["short a"],
-            vocabulary: [],
+            vocabulary: ["track"],
             illustrationPrompt: "A train on a track.",
+            characterIds: [otherWorldCharacter.id],
+            settingIds: [otherWorldSetting.id],
+          },
+          {
+            id: "page-validation-b",
+            bookId: book.id,
+            worldId: snapshot.world.id,
+            order: 2,
+            title: "Hill",
+            text: "A hill.",
+            phonics: ["short a"],
+            vocabulary: ["hill"],
+            illustrationPrompt: "A hill under a sky.",
             characterIds: [],
             settingIds: [],
           },
@@ -169,18 +206,68 @@ describe("generation service", () => {
 
     const result = await runGenerationStep(ws, snapshot, "pages")
     const output = result.job.output as {
-      pages: Page[]
+      pages: Array<{
+        sourceId: string
+        id: string
+        bookId: string
+        worldId: string
+        order: number
+        title: string
+        text: string
+        phonics: string[]
+        vocabulary: string[]
+        illustrationPrompt: string
+        characterIds: string[]
+        settingIds: string[]
+      }>
+      repair: {
+        targetPageCount: number
+        sourcePageCount: number
+        trimmedPageCount: number
+        addedPageCount: number
+        replacedPageIds: string[]
+        discardedPageIds: string[]
+        normalizedPageIds: string[]
+        removedCharacterIds: string[]
+        removedSettingIds: string[]
+      }
       decodability: {
         summary: { status: string; flaggedFindings: number }
         findings: Array<{ normalizedWord: string; reason: string }>
       }
     }
 
-    expect(output.pages.map((page) => page.id)).toEqual(["page-validation"])
+    expect(output.pages).toHaveLength(4)
+    expect(output.pages[0]).toEqual(
+      expect.objectContaining({
+        sourceId: "page-validation-a",
+        bookId: book.id,
+        worldId: snapshot.world.id,
+        order: 1,
+        title: "Train",
+        text: "Train train.",
+        illustrationPrompt: "A train on a track.",
+      }),
+    )
+    expect(output.pages[0].id).not.toBe("page-validation-a")
+    expect(output.pages[0].characterIds).toEqual([])
+    expect(output.pages[0].settingIds).toEqual([])
+    expect(output.repair).toEqual(
+      expect.objectContaining({
+        targetPageCount: 4,
+        sourcePageCount: 2,
+        trimmedPageCount: 0,
+        addedPageCount: 2,
+      }),
+    )
+    expect(output.repair.removedCharacterIds).toEqual([otherWorldCharacter.id])
+    expect(output.repair.removedSettingIds).toEqual([otherWorldSetting.id])
     expect(output.decodability.summary.status).toBe("needs-review")
     expect(output.decodability.summary.flaggedFindings).toBeGreaterThan(0)
     expect(output.decodability.findings.some((finding) => finding.normalizedWord === "train")).toBe(true)
     expect(ws.generationJobs.find(result.job.id)?.output).toEqual(result.job.output)
+    expect(result.snapshot.pages).toHaveLength(4)
+    expect(result.snapshot.draft.pageOrder).toEqual(result.snapshot.pages.map((page) => page.id))
     expect(ws.bookSnapshot(book.id)?.decodability.summary.status).toBe("needs-review")
   })
 

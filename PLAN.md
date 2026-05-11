@@ -489,7 +489,7 @@ Research note: page illustration generation already reads `referenceImageGenerat
 
 This phase combines schema enforcement, identity normalization, repair/reporting, and job-output observability for wizard page generation. The policy should be implemented in one pipeline rather than as separate one-line checks.
 
-### Task 7.1: Enforce, Normalize, Repair, and Report Generated Pages
+### Task 7.1: Enforce, Normalize, Repair, and Report Generated Pages [complete]
 
 #### Scope
 

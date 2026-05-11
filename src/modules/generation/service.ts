@@ -1,8 +1,7 @@
 import { generateObject, generateText } from "ai"
 import { z } from "zod"
 
-import { readingLevelSchema, type BookSnapshot } from "@/modules/book/types"
-import { pageSchema } from "@/modules/book/types"
+import { readingLevelSchema, type BookSnapshot, type Page } from "@/modules/book/types"
 import type { DecodabilityReport } from "@/modules/decodability/types"
 import { type GenerationJob, type GenerationStep } from "@/modules/generation/types"
 import {
@@ -41,6 +40,23 @@ function generatedSettingSchema() {
     description: z.string(),
     sensoryNotes: z.string(),
     continuityNotes: z.string(),
+  })
+}
+
+function generatedPageSchema() {
+  return z.object({
+    id: z.string().trim().min(1),
+    bookId: z.string().trim().min(1),
+    worldId: z.string().trim().min(1),
+    order: z.number().int().min(1),
+    title: z.string().trim().min(1),
+    text: z.string().trim().min(1),
+    phonics: z.array(z.string().trim().min(1)).min(1),
+    vocabulary: z.array(z.string().trim().min(1)).min(1),
+    illustrationPrompt: z.string().trim().min(1),
+    characterIds: z.array(z.string().trim().min(1)),
+    settingIds: z.array(z.string().trim().min(1)),
+    settingDescription: z.string().trim().min(1).optional(),
   })
 }
 
@@ -99,7 +115,11 @@ function fallbackStep(snapshot: BookSnapshot, step: GenerationStep) {
         ...snapshot,
         pages: snapshot.pages.map((page, index) => ({
           ...page,
+          title: page.title || `Page ${index + 1}`,
           text: page.text || `Page ${index + 1} text for ${snapshot.book.title}.`,
+          phonics: page.phonics.length > 0 ? page.phonics : defaultGeneratedPhonics(snapshot),
+          vocabulary: page.vocabulary.length > 0 ? page.vocabulary : defaultGeneratedVocabulary(snapshot),
+          illustrationPrompt: page.illustrationPrompt || `Illustrate page ${index + 1}.`,
           updatedAt: timestamp,
         })),
       }
@@ -152,6 +172,100 @@ function addValidationOutput(output: unknown, decodability: DecodabilityReport) 
   return {
     result: output,
     ...validationOutput,
+  }
+}
+
+function defaultGeneratedPhonics(snapshot: BookSnapshot) {
+  return snapshot.book.phonicsFocus.length > 0 ? [...snapshot.book.phonicsFocus] : ["short a"]
+}
+
+function defaultGeneratedVocabulary(snapshot: BookSnapshot) {
+  return snapshot.book.vocabularyFocus.length > 0 ? [...snapshot.book.vocabularyFocus] : ["see"]
+}
+
+function makeGeneratedPageFallback(
+  snapshot: BookSnapshot,
+  index: number,
+  sourcePage?: Page,
+): Page {
+  const timestamp = now()
+  const pageNumber = index + 1
+  return {
+    id: sourcePage?.id ?? `page-fallback-${pageNumber}`,
+    bookId: snapshot.book.id,
+    worldId: snapshot.book.worldId,
+    order: pageNumber,
+    title: sourcePage?.title || `Page ${pageNumber}`,
+    text: sourcePage?.text || `Page ${pageNumber} text for ${snapshot.book.title}.`,
+    phonics: sourcePage?.phonics.length ? sourcePage.phonics : defaultGeneratedPhonics(snapshot),
+    vocabulary: sourcePage?.vocabulary.length ? sourcePage.vocabulary : defaultGeneratedVocabulary(snapshot),
+    illustrationPrompt: sourcePage?.illustrationPrompt || `Illustrate page ${pageNumber}.`,
+    characterIds: [...(sourcePage?.characterIds ?? [])],
+    settingIds: [...(sourcePage?.settingIds ?? [])],
+    settingDescription: sourcePage?.settingDescription,
+    updatedAt: timestamp,
+  }
+}
+
+function normalizeGeneratedPages(snapshot: BookSnapshot, sourcePages: Page[]) {
+  const targetPageCount = snapshot.book.targetPageCount
+  const knownCharacterIds = new Set(snapshot.characters.map((character) => character.id))
+  const knownSettingIds = new Set(snapshot.settings.map((setting) => setting.id))
+  const fallbackPages = fallbackStep(snapshot, "pages").pages
+  const trimmedSourcePages = sourcePages.slice(0, targetPageCount)
+  const repairedPages = Array.from({ length: targetPageCount }, (_, index) => {
+    const sourcePage = trimmedSourcePages[index]
+    const fallbackPage = fallbackPages[index] ?? makeGeneratedPageFallback(snapshot, index)
+    const normalizedCharacterIds = Array.from(
+      new Set((sourcePage?.characterIds ?? fallbackPage.characterIds).filter((id) => knownCharacterIds.has(id))),
+    )
+    const normalizedSettingIds = Array.from(
+      new Set((sourcePage?.settingIds ?? fallbackPage.settingIds).filter((id) => knownSettingIds.has(id))),
+    )
+
+    return {
+      ...fallbackPage,
+      ...sourcePage,
+      id: `page-${crypto.randomUUID()}`,
+      bookId: snapshot.book.id,
+      worldId: snapshot.book.worldId,
+      order: index + 1,
+      title: sourcePage?.title?.trim() || fallbackPage.title,
+      text: sourcePage?.text?.trim() || fallbackPage.text,
+      phonics: sourcePage?.phonics?.map((value) => value.trim()).filter(Boolean).length
+        ? sourcePage.phonics.map((value) => value.trim()).filter(Boolean)
+        : fallbackPage.phonics,
+      vocabulary: sourcePage?.vocabulary?.map((value) => value.trim()).filter(Boolean).length
+        ? sourcePage.vocabulary.map((value) => value.trim()).filter(Boolean)
+        : fallbackPage.vocabulary,
+      illustrationPrompt:
+        sourcePage?.illustrationPrompt?.trim() || fallbackPage.illustrationPrompt,
+      characterIds: normalizedCharacterIds,
+      settingIds: normalizedSettingIds,
+      settingDescription: sourcePage?.settingDescription?.trim() || fallbackPage.settingDescription,
+      updatedAt: now(),
+    } satisfies Page
+  })
+
+  const repair = {
+    targetPageCount,
+    sourcePageCount: sourcePages.length,
+    trimmedPageCount: Math.max(0, sourcePages.length - targetPageCount),
+    addedPageCount: Math.max(0, targetPageCount - sourcePages.length),
+    replacedPageIds: sourcePages.slice(0, targetPageCount).map((page) => page.id),
+    discardedPageIds: sourcePages.slice(targetPageCount).map((page) => page.id),
+    normalizedPageIds: repairedPages.map((page) => page.id),
+    removedCharacterIds: sourcePages
+      .flatMap((page) => page.characterIds)
+      .filter((id) => !knownCharacterIds.has(id)),
+    removedSettingIds: sourcePages
+      .flatMap((page) => page.settingIds)
+      .filter((id) => !knownSettingIds.has(id)),
+  }
+
+  return {
+    pages: repairedPages,
+    repair,
   }
 }
 
@@ -494,26 +608,58 @@ export async function runGenerationStep(
       target: step,
       prompt,
       schema: z.object({
-        pages: z.array(
-          pageSchema.omit({ updatedAt: true }).extend({
-            id: z.string(),
-            bookId: z.string(),
-            worldId: z.string(),
-          }),
-        ),
+        pages: z.array(generatedPageSchema()).min(1),
       }),
-      fallback: { pages: snapshot.pages },
+      fallback: {
+        pages: Array.from({ length: snapshot.book.targetPageCount }, (_, index) =>
+          makeGeneratedPageFallback(snapshot, index, snapshot.pages[index]),
+        ),
+      },
     })
-    output = generated.output
-    const typed = generated.output as { pages: Array<z.infer<typeof pageSchema>> }
-    resultSnapshot = combineSnapshot(snapshot, {
-      pages: typed.pages.map((page, index) => ({
-        ...page,
-        bookId: snapshot.book.id,
-        worldId: snapshot.book.worldId,
-        order: index + 1,
+    const typed = generated.output as { pages: Array<z.infer<ReturnType<typeof generatedPageSchema>>> }
+    const normalized = normalizeGeneratedPages(
+      snapshot,
+      typed.pages.map((page) => ({
+        id: page.id,
+        bookId: page.bookId,
+        worldId: page.worldId,
+        order: page.order,
+        title: page.title,
+        text: page.text,
+        phonics: page.phonics,
+        vocabulary: page.vocabulary,
+        illustrationPrompt: page.illustrationPrompt,
+        characterIds: page.characterIds,
+        settingIds: page.settingIds,
+        settingDescription: page.settingDescription,
         updatedAt: now(),
       })),
+    )
+    output = {
+      pages: normalized.pages.map((page, index) => ({
+        sourceId: typed.pages[index]?.id ?? page.id,
+        id: page.id,
+        bookId: page.bookId,
+        worldId: page.worldId,
+        order: page.order,
+        title: page.title,
+        text: page.text,
+        phonics: page.phonics,
+        vocabulary: page.vocabulary,
+        illustrationPrompt: page.illustrationPrompt,
+        characterIds: page.characterIds,
+        settingIds: page.settingIds,
+        settingDescription: page.settingDescription,
+      })),
+      repair: normalized.repair,
+    }
+    resultSnapshot = combineSnapshot(snapshot, {
+      pages: normalized.pages,
+      draft: {
+        ...snapshot.draft,
+        pageOrder: normalized.pages.map((page) => page.id),
+        updatedAt: now(),
+      },
     })
   } else if (step === "illustrations") {
     const generated = await generateStructured({
