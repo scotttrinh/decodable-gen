@@ -32,7 +32,9 @@ vi.mock("ai", () => ({
 }))
 
 import { createInMemoryAdapter } from "@/data/adapters/memory/adapter"
+import { createCharacter, createSetting } from "@/modules/canon/service"
 import { createWorkspace } from "@/modules/workspace/facade"
+import { createWorld } from "@/modules/world/service"
 import { createBook, saveBookSnapshot } from "@/modules/book/service"
 import { runGenerationStep } from "@/modules/generation/service"
 import type { Page } from "@/modules/book/types"
@@ -132,5 +134,194 @@ describe("generation service", () => {
     expect(ws.pages.find("page-1")).toBeUndefined()
     expect(ws.pages.find("page-2")).toBeUndefined()
     expect(ws.pages.find("page-3")).toBeUndefined()
+  })
+
+  it("persists generated characters as canonical world assets", async () => {
+    const ws = freshWorkspace()
+    ws.ensureSeeded()
+    const world = createWorld(ws, { name: "Moon Harbor" })
+    const existing = createCharacter(ws, {
+      worldId: world.id,
+      name: "Milo",
+      description: "A lantern keeper.",
+      visualNotes: "Yellow boots and a red scarf.",
+      continuityNotes: "Always holds the lantern with both hands.",
+    })
+    const book = createBook(ws, { title: "Canon Characters", worldId: world.id })
+
+    aiMocks.generateObject.mockResolvedValueOnce({
+      object: {
+        characters: [
+          {
+            id: "ai-character-milo",
+            worldId: "other-world",
+            name: "Milo",
+            description: "An updated lantern keeper.",
+            role: "Guide",
+            visualNotes: "Yellow boots, red scarf, and a brighter lantern.",
+            continuityNotes: "Always keeps the lantern close.",
+          },
+          {
+            id: "ai-character-pip",
+            worldId: "other-world",
+            name: "Pip",
+            description: "A small helper.",
+            role: "Sidekick",
+            visualNotes: "Blue coat and round glasses.",
+            continuityNotes: "Carries a satchel of seeds.",
+          },
+        ],
+      },
+      usage: undefined,
+      finishReason: "stop",
+    })
+
+    const result = await runGenerationStep(ws, ws.bookSnapshot(book.id)!, "characters")
+    const worldCharacters = ws.characters
+      .findAll()
+      .filter((character) => character.worldId === world.id)
+      .sort((a, b) => a.name.localeCompare(b.name))
+    const output = result.job.output as {
+      characters: Array<{
+        suggestedId: string
+        persistedId?: string
+        action: string
+        name: string
+      }>
+    }
+
+    expect(worldCharacters).toHaveLength(2)
+    expect(worldCharacters.map((character) => character.name)).toEqual(["Milo", "Pip"])
+    expect(worldCharacters.find((character) => character.name === "Milo")?.id).toBe(existing.id)
+    expect(worldCharacters.find((character) => character.name === "Milo")?.description).toBe(
+      "An updated lantern keeper.",
+    )
+    expect(worldCharacters.find((character) => character.name === "Pip")?.worldId).toBe(world.id)
+    expect(ws.characters.find("ai-character-milo")).toBeUndefined()
+    expect(output.characters).toHaveLength(2)
+    expect(output.characters[0]).toEqual(
+      expect.objectContaining({
+        suggestedId: "ai-character-milo",
+        persistedId: existing.id,
+        action: "updated",
+        name: "Milo",
+      }),
+    )
+    expect(output.characters[1]).toEqual(
+      expect.objectContaining({
+        suggestedId: "ai-character-pip",
+        action: "created",
+        name: "Pip",
+      }),
+    )
+  })
+
+  it("persists generated settings as canonical world assets", async () => {
+    const ws = freshWorkspace()
+    ws.ensureSeeded()
+    const world = createWorld(ws, { name: "Moon Harbor" })
+    const existing = createSetting(ws, {
+      worldId: world.id,
+      name: "Harbor Dock",
+      description: "A windy dock at dawn.",
+      sensoryNotes: "Salt air and creaking ropes.",
+      continuityNotes: "Keep the mooring posts in frame.",
+    })
+    const book = createBook(ws, { title: "Canon Settings", worldId: world.id })
+
+    aiMocks.generateObject.mockResolvedValueOnce({
+      object: {
+        settings: [
+          {
+            id: "ai-setting-harbor-dock",
+            worldId: "other-world",
+            name: "Harbor Dock",
+            description: "A calmer dock with morning light.",
+            sensoryNotes: "Warm mist and soft rope creaks.",
+            continuityNotes: "Show the mooring posts and waterline.",
+          },
+          {
+            id: "ai-setting-lighthouse",
+            worldId: "other-world",
+            name: "Lighthouse Bay",
+            description: "A bay with a tall lighthouse.",
+            sensoryNotes: "Sea salt and bright gull calls.",
+            continuityNotes: "Keep the lighthouse visible in the distance.",
+          },
+        ],
+      },
+      usage: undefined,
+      finishReason: "stop",
+    })
+
+    const result = await runGenerationStep(ws, ws.bookSnapshot(book.id)!, "settings")
+    const worldSettings = ws.settings
+      .findAll()
+      .filter((setting) => setting.worldId === world.id)
+      .sort((a, b) => a.name.localeCompare(b.name))
+    const output = result.job.output as {
+      settings: Array<{
+        suggestedId: string
+        persistedId?: string
+        action: string
+        name: string
+      }>
+    }
+
+    expect(worldSettings).toHaveLength(2)
+    expect(worldSettings.map((setting) => setting.name)).toEqual(["Harbor Dock", "Lighthouse Bay"])
+    expect(worldSettings.find((setting) => setting.name === "Harbor Dock")?.id).toBe(existing.id)
+    expect(worldSettings.find((setting) => setting.name === "Harbor Dock")?.description).toBe(
+      "A calmer dock with morning light.",
+    )
+    expect(worldSettings.find((setting) => setting.name === "Lighthouse Bay")?.worldId).toBe(world.id)
+    expect(ws.settings.find("ai-setting-harbor-dock")).toBeUndefined()
+    expect(output.settings).toHaveLength(2)
+    expect(output.settings[0]).toEqual(
+      expect.objectContaining({
+        suggestedId: "ai-setting-harbor-dock",
+        persistedId: existing.id,
+        action: "updated",
+        name: "Harbor Dock",
+      }),
+    )
+    expect(output.settings[1]).toEqual(
+      expect.objectContaining({
+        suggestedId: "ai-setting-lighthouse",
+        action: "created",
+        name: "Lighthouse Bay",
+      }),
+    )
+  })
+
+  it("persists generated illustration prompts onto the draft", async () => {
+    const ws = freshWorkspace()
+    ws.ensureSeeded()
+    const book = createBook(ws, { title: "Illustration Prompts" })
+    const snapshot = ws.bookSnapshot(book.id)
+
+    expect(snapshot).toBeDefined()
+
+    aiMocks.generateObject.mockResolvedValueOnce({
+      object: {
+        illustrationNotes: ["Lantern glow by the window.", "Fox in the rain tunnel."],
+      },
+      usage: undefined,
+      finishReason: "stop",
+    })
+
+    const result = await runGenerationStep(ws, snapshot!, "illustrations")
+
+    expect(result.snapshot.draft.illustrationNotes).toEqual([
+      "Lantern glow by the window.",
+      "Fox in the rain tunnel.",
+    ])
+    expect(ws.bookSnapshot(book.id)?.draft.illustrationNotes).toEqual([
+      "Lantern glow by the window.",
+      "Fox in the rain tunnel.",
+    ])
+    expect(result.job.output).toEqual({
+      illustrationNotes: ["Lantern glow by the window.", "Fox in the rain tunnel."],
+    })
   })
 })

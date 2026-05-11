@@ -2,10 +2,8 @@ import { generateObject, generateText } from "ai"
 import { z } from "zod"
 
 import { readingLevelSchema, type BookSnapshot } from "@/modules/book/types"
-import { characterSchema } from "@/modules/canon/types"
-import { settingSchema } from "@/modules/canon/types"
 import { pageSchema } from "@/modules/book/types"
-import { illustrationSchema, type GenerationJob, type GenerationStep } from "@/modules/generation/types"
+import { type GenerationJob, type GenerationStep } from "@/modules/generation/types"
 import {
   getGenerationModel,
   getGenerationModelId,
@@ -16,6 +14,33 @@ import type { Workspace } from "@/modules/workspace/facade"
 
 function now() {
   return new Date().toISOString()
+}
+
+function normalizeAssetName(value: string) {
+  return value.trim().toLowerCase().replace(/\s+/g, " ")
+}
+
+function generatedCharacterSchema() {
+  return z.object({
+    id: z.string(),
+    worldId: z.string(),
+    name: z.string(),
+    description: z.string(),
+    role: z.string().optional(),
+    visualNotes: z.string(),
+    continuityNotes: z.string(),
+  })
+}
+
+function generatedSettingSchema() {
+  return z.object({
+    id: z.string(),
+    worldId: z.string(),
+    name: z.string(),
+    description: z.string(),
+    sensoryNotes: z.string(),
+    continuityNotes: z.string(),
+  })
 }
 
 function makeJob(
@@ -83,9 +108,11 @@ function fallbackStep(snapshot: BookSnapshot, step: GenerationStep) {
         draft: {
           ...snapshot.draft,
           illustrationNotes:
-            snapshot.draft.illustrationNotes.length > 0
-              ? snapshot.draft.illustrationNotes
-              : ["Keep characters consistent across all spreads."],
+            snapshot.pages.length > 0
+              ? snapshot.pages.map((page) => page.illustrationPrompt || `Illustrate ${page.title}.`)
+              : snapshot.draft.illustrationNotes.length > 0
+                ? snapshot.draft.illustrationNotes
+                : ["Keep characters consistent across all spreads."],
           updatedAt: timestamp,
         },
       }
@@ -103,6 +130,98 @@ function combineSnapshot(snapshot: BookSnapshot, patch: Partial<BookSnapshot>): 
     characters: patch.characters ?? snapshot.characters,
     settings: patch.settings ?? snapshot.settings,
     imageGenerations: patch.imageGenerations ?? snapshot.imageGenerations,
+  }
+}
+
+function upsertGeneratedCharacter(
+  workspace: Workspace,
+  worldId: string,
+  suggestion: z.infer<ReturnType<typeof generatedCharacterSchema>>,
+) {
+  const timestamp = now()
+  const name = suggestion.name.trim() || "Untitled Character"
+  const existing = workspace.characters
+    .findAll()
+    .find(
+      (character) =>
+        character.worldId === worldId && normalizeAssetName(character.name) === normalizeAssetName(name),
+    )
+
+  if (existing) {
+    return {
+      character: workspace.characters.upsert({
+      ...existing,
+      name,
+      description: suggestion.description.trim(),
+      role: suggestion.role?.trim() || existing.role,
+      visualNotes: suggestion.visualNotes.trim(),
+      continuityNotes: suggestion.continuityNotes.trim(),
+      updatedAt: timestamp,
+      }),
+      created: false,
+    }
+  }
+
+  return {
+    character: workspace.characters.upsert({
+    id: `character-${crypto.randomUUID()}`,
+    worldId,
+    name,
+    description: suggestion.description.trim(),
+    role: suggestion.role?.trim() || undefined,
+    visualNotes: suggestion.visualNotes.trim(),
+    continuityNotes: suggestion.continuityNotes.trim(),
+    referenceImageUrl: undefined,
+    referenceImageGenerationId: undefined,
+    createdAt: timestamp,
+    updatedAt: timestamp,
+    }),
+    created: true,
+  }
+}
+
+function upsertGeneratedSetting(
+  workspace: Workspace,
+  worldId: string,
+  suggestion: z.infer<ReturnType<typeof generatedSettingSchema>>,
+) {
+  const timestamp = now()
+  const name = suggestion.name.trim() || "Untitled Setting"
+  const existing = workspace.settings
+    .findAll()
+    .find(
+      (setting) =>
+        setting.worldId === worldId && normalizeAssetName(setting.name) === normalizeAssetName(name),
+    )
+
+  if (existing) {
+    return {
+      setting: workspace.settings.upsert({
+      ...existing,
+      name,
+      description: suggestion.description.trim(),
+      sensoryNotes: suggestion.sensoryNotes.trim(),
+      continuityNotes: suggestion.continuityNotes.trim(),
+      updatedAt: timestamp,
+      }),
+      created: false,
+    }
+  }
+
+  return {
+    setting: workspace.settings.upsert({
+    id: `setting-${crypto.randomUUID()}`,
+    worldId,
+    name,
+    description: suggestion.description.trim(),
+    sensoryNotes: suggestion.sensoryNotes.trim(),
+    continuityNotes: suggestion.continuityNotes.trim(),
+    referenceImageUrl: undefined,
+    referenceImageGenerationId: undefined,
+    createdAt: timestamp,
+    updatedAt: timestamp,
+    }),
+    created: true,
   }
 }
 
@@ -280,33 +399,74 @@ export async function runGenerationStep(
   } else if (step === "characters") {
     const generated = await generateStructured({
       target: step,
-      prompt,
+      prompt: `${prompt}\n\nReturn canonical character records for the book's world. Upsert by name when possible and keep the fields concise, reusable, and honest.`,
       schema: z.object({
-        characters: z.array(
-          characterSchema.omit({ updatedAt: true }).extend({
-            id: z.string(),
-            worldId: z.string(),
-          }),
-        ),
+        characters: z.array(generatedCharacterSchema()),
       }),
-      fallback: { characters: snapshot.characters },
+      fallback: {
+        characters: snapshot.characters.map((character) => ({
+          id: character.id,
+          worldId: character.worldId,
+          name: character.name,
+          description: character.description,
+          role: character.role,
+          visualNotes: character.visualNotes,
+          continuityNotes: character.continuityNotes,
+        })),
+      },
     })
-    output = generated.output
+    const typed = generated.output as {
+      characters: Array<z.infer<ReturnType<typeof generatedCharacterSchema>>>
+    }
+    const persistedCharacters = typed.characters.map((character) =>
+      upsertGeneratedCharacter(workspace, snapshot.world.id, character),
+    )
+    output = {
+      characters: typed.characters.map((character, index) => ({
+        suggestedId: character.id,
+        persistedId: persistedCharacters[index]?.character.id,
+        action: persistedCharacters[index]?.created ? "created" : "updated",
+        name: persistedCharacters[index]?.character.name,
+      })),
+    }
+    resultSnapshot = combineSnapshot(snapshot, {
+      characters: workspace.characters.findAll().filter((character) => character.worldId === snapshot.world.id),
+    })
   } else if (step === "settings") {
     const generated = await generateStructured({
       target: step,
-      prompt,
+      prompt: `${prompt}\n\nReturn canonical setting records for the book's world. Upsert by name when possible and keep the fields concise, reusable, and honest.`,
       schema: z.object({
-        settings: z.array(
-          settingSchema.omit({ updatedAt: true }).extend({
-            id: z.string(),
-            worldId: z.string(),
-          }),
-        ),
+        settings: z.array(generatedSettingSchema()),
       }),
-      fallback: { settings: snapshot.settings },
+      fallback: {
+        settings: snapshot.settings.map((setting) => ({
+          id: setting.id,
+          worldId: setting.worldId,
+          name: setting.name,
+          description: setting.description,
+          sensoryNotes: setting.sensoryNotes,
+          continuityNotes: setting.continuityNotes,
+        })),
+      },
     })
-    output = generated.output
+    const typed = generated.output as {
+      settings: Array<z.infer<ReturnType<typeof generatedSettingSchema>>>
+    }
+    const persistedSettings = typed.settings.map((setting) =>
+      upsertGeneratedSetting(workspace, snapshot.world.id, setting),
+    )
+    output = {
+      settings: typed.settings.map((setting, index) => ({
+        suggestedId: setting.id,
+        persistedId: persistedSettings[index]?.setting.id,
+        action: persistedSettings[index]?.created ? "created" : "updated",
+        name: persistedSettings[index]?.setting.name,
+      })),
+    }
+    resultSnapshot = combineSnapshot(snapshot, {
+      settings: workspace.settings.findAll().filter((setting) => setting.worldId === snapshot.world.id),
+    })
   } else if (step === "pages") {
     const generated = await generateStructured({
       target: step,
@@ -336,30 +496,26 @@ export async function runGenerationStep(
   } else if (step === "illustrations") {
     const generated = await generateStructured({
       target: step,
-      prompt,
+      prompt: `${prompt}\n\nReturn concise illustration prompts for the current pages. Do not describe finished images or reference sheets; only supply child-readable scene prompts that can be edited later.`,
       schema: z.object({
-        illustrations: z.array(
-          illustrationSchema.omit({ updatedAt: true }).extend({
-            id: z.string(),
-            bookId: z.string(),
-            worldId: z.string(),
-            pageId: z.string(),
-          }),
-        ),
+        illustrationNotes: z.array(z.string()),
       }),
       fallback: {
-        illustrations: snapshot.pages.map((page) => ({
-          id: `illustration-${page.id}`,
-          bookId: snapshot.book.id,
-          worldId: snapshot.book.worldId,
-          pageId: page.id,
-          prompt: page.illustrationPrompt,
-          model: "",
-          status: "generated" as const,
-        })),
+        illustrationNotes:
+          snapshot.pages.length > 0
+            ? snapshot.pages.map((page) => page.illustrationPrompt || `Illustrate ${page.title}.`)
+            : snapshot.draft.illustrationNotes,
       },
     })
-    output = generated.output
+    const typed = generated.output as { illustrationNotes: string[] }
+    output = typed
+    resultSnapshot = combineSnapshot(snapshot, {
+      draft: {
+        ...snapshot.draft,
+        illustrationNotes: typed.illustrationNotes,
+        updatedAt: now(),
+      },
+    })
   } else {
     const generated = await generateStructured({
       target: "exportSummary",

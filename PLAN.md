@@ -140,7 +140,7 @@ The Characters, Settings, and Illustrations generation steps currently record jo
 
 ### Work
 
-- Decide button semantics explicitly:
+- [complete] Decide button semantics explicitly:
   - `Characters`: propose or create canonical character records for the book's world.
   - `Settings`: propose or create canonical setting records for the book's world.
   - `Illustrations`: generate actual page illustration records or be renamed to "Plan Illustration Prompts" if no images are generated.

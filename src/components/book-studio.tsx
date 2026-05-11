@@ -207,7 +207,7 @@ const generationButtons: Array<{ step: BookGenerationStep; label: string }> = [
   { step: "characters", label: "Characters" },
   { step: "settings", label: "Settings" },
   { step: "pages", label: "Pages" },
-  { step: "illustrations", label: "Illustrations" },
+  { step: "illustrations", label: "Illustration Prompts" },
 ]
 
 export function BookStudio({ workspace, selectedBookId }: BookStudioProps) {
@@ -251,7 +251,8 @@ export function BookStudio({ workspace, selectedBookId }: BookStudioProps) {
   const generate = (step: BookGenerationStep) => {
     startTransition(async () => {
       await generateStepAction({ bookId: selectedBook.id, step })
-      toast.success(`Generated ${step}`)
+      const label = generationButtons.find((entry) => entry.step === step)?.label ?? step
+      toast.success(`Generated ${label.toLowerCase()}`)
       router.refresh()
     })
   }

@@ -2,6 +2,9 @@
 
 ## 2026-05-11
 
+- Marked the next incomplete ExecPlan item in `PLAN.md` as in progress: Phase 4's generation-button semantics decision.
+- Completed the Phase 4 generation-button semantics item by making character and setting generation upsert canonical world assets, changing the illustration run into prompt planning that updates draft illustration notes, and renaming the book-studio button label to match.
+- Verified the change with `pnpm test src/modules/generation/service.test.ts`, `pnpm lint`, `pnpm test`, and `pnpm build`.
 - Started the Phase 7 promotion-flag item in `PLAN.md` and am adding an explicit `promote` option so generated reference images can stay candidate-only unless promotion is intended.
 - Wired `promote` through the canon generation service, server actions, and asset studio so first-run generates still establish a reference while later generates can stay as candidates.
 - Added regression tests covering non-promoting generate calls for both characters and settings.
