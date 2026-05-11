@@ -102,6 +102,11 @@ type ValidationContext = {
   settings?: Setting[]
 }
 
+type EntityWordSets = {
+  selected: Set<string>
+  unselected: Set<string>
+}
+
 function tokenize(text: string) {
   return text.match(/[A-Za-z]+(?:'[A-Za-z]+)*|[0-9]+|[^\sA-Za-z0-9]+/g) ?? []
 }
@@ -137,26 +142,35 @@ function extractAllowedPatterns(focusTokens: string[]) {
   return new Set(focusTokens.filter((token) => token.length > 1 && !token.startsWith("short ")))
 }
 
-function buildAllowedWords(book: Book, page: Page, context?: ValidationContext) {
+function addEntityNameWords(words: Set<string>, name: string) {
+  for (const token of name.split(/[\s-]+/)) {
+    const normalized = normalizeWord(token)
+    if (normalized) words.add(normalized)
+  }
+}
+
+function buildEntityWordSets(page: Page, context?: ValidationContext): EntityWordSets {
+  const selected = new Set<string>()
+  const unselected = new Set<string>()
+
+  for (const entity of context?.characters ?? []) {
+    addEntityNameWords(page.characterIds.includes(entity.id) ? selected : unselected, entity.name)
+  }
+  for (const entity of context?.settings ?? []) {
+    addEntityNameWords(page.settingIds.includes(entity.id) ? selected : unselected, entity.name)
+  }
+
+  return { selected, unselected }
+}
+
+function buildAllowedWords(book: Book, page: Page, entityWords: EntityWordSets) {
   const allowedWords = new Set<string>()
   for (const word of [...book.vocabularyFocus, ...page.vocabulary]) {
     allowedWords.add(word.trim().toLowerCase())
   }
   for (const word of baselineWords) allowedWords.add(word)
   for (const contraction of baselineContractions) allowedWords.add(contraction)
-
-  for (const entity of context?.characters ?? []) {
-    for (const token of entity.name.split(/[\s-]+/)) {
-      const normalized = normalizeWord(token)
-      if (normalized) allowedWords.add(normalized)
-    }
-  }
-  for (const entity of context?.settings ?? []) {
-    for (const token of entity.name.split(/[\s-]+/)) {
-      const normalized = normalizeWord(token)
-      if (normalized) allowedWords.add(normalized)
-    }
-  }
+  for (const word of entityWords.selected) allowedWords.add(word)
 
   return allowedWords
 }
@@ -225,7 +239,8 @@ export function validatePageDecodability(
   book: Book,
   context?: ValidationContext,
 ): DecodabilityPageReport {
-  const allowedWords = buildAllowedWords(book, page, context)
+  const entityWords = buildEntityWordSets(page, context)
+  const allowedWords = buildAllowedWords(book, page, entityWords)
   const focusTokens = Array.from(
     new Set(
       [...book.phonicsFocus, ...page.phonics].map((token) => normalizeFocusToken(token)).filter(Boolean),
@@ -288,6 +303,25 @@ export function validatePageDecodability(
           findings.length + 1,
           "warning",
           matchedPattern,
+        ),
+      )
+      seenQuestionableWords.add(normalized)
+      sentenceStart = false
+      continue
+    }
+
+    if (entityWords.unselected.has(normalized)) {
+      const repeated = seenQuestionableWords.has(normalized)
+      findings.push(
+        makeFinding(
+          page.id,
+          page.title,
+          token,
+          normalized,
+          repeated ? "repeated-questionable-form" : "proper-noun",
+          "Select this character or setting for the page, replace the name, or add it to supported vocabulary.",
+          findings.length + 1,
+          "warning",
         ),
       )
       seenQuestionableWords.add(normalized)

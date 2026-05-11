@@ -2,6 +2,10 @@
 
 ## 2026-05-11
 
+- Started Task 3.2 validation-model completion in `PLAN.md`; checking the existing deterministic decodability module against the required report shape, word normalization, repeated-token handling, explicit vocabulary policy, and proper-name policy before tightening tests or implementation.
+- Tightened proper-name validation so only page-selected character and setting names are allowed automatically; known but unselected world asset names now produce explicit `proper-noun` findings.
+- Added decodability tests for selected character/setting allowances and unselected proper-noun findings, and verified the focused suite with `pnpm test src/modules/decodability/service.test.ts`.
+- Completed Task 3.2 after verifying `pnpm lint`, `pnpm test`, and `pnpm build`; no manual testing was required for this validation-model-only task.
 - Started Task 2.4 exact generated-page reconciliation in `PLAN.md`; checking existing reconciliation behavior and tightening any missing coverage for canonical snapshots, draft page order, and old page visibility.
 - Tightened the page studio route to resolve pages from `bookSnapshot(bookId).pages` instead of the global workspace page list, so stale or cross-book page URLs are not renderable after reconciliation.
 - Added a Page Studio route regression test for stale page ids that still appear in the broader workspace page list but are no longer in the canonical book snapshot.

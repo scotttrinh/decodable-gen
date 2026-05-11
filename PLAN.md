@@ -175,7 +175,7 @@ This plan addresses the issues found in the implementation audit:
 - Added `src/modules/decodability/` as the home for deterministic validation.
 - This completed task establishes the module boundary; model completeness, generation hooks, and UI surfacing remain tracked below.
 
-### Task 3.2: Complete the Validation Model
+### Task 3.2: Complete the Validation Model [complete]
 
 #### Scope
 
