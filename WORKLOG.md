@@ -2,6 +2,8 @@
 
 ## 2026-05-11
 
+- Started Task 1.3 lint hygiene in `PLAN.md`; checking the current lint baseline before making targeted cleanup changes.
+- Completed Task 1.3 lint hygiene after confirming the current baseline is clean with `pnpm lint`, `pnpm test`, and `pnpm build`; no source changes were needed because the acceptance criteria were already satisfied.
 - Marked the next incomplete ExecPlan item in `PLAN.md` as in progress: Phase 4's generation-button semantics decision.
 - Completed the Phase 4 generation-button semantics item by making character and setting generation upsert canonical world assets, changing the illustration run into prompt planning that updates draft illustration notes, and renaming the book-studio button label to match.
 - Verified the change with `pnpm test src/modules/generation/service.test.ts`, `pnpm lint`, `pnpm test`, and `pnpm build`.

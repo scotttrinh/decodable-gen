@@ -46,7 +46,7 @@ This plan addresses the issues found in the implementation audit:
 - Refactored `BookStudio` state initialization so it does not call `setState` synchronously inside an effect.
 - Used a component-boundary initialization approach so book/draft changes do not rely on synchronous effect state.
 
-### Task 1.3: Finish Lint Hygiene
+### Task 1.3: Finish Lint Hygiene [complete]
 
 #### Scope
 
