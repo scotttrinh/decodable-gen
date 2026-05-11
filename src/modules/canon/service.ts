@@ -13,7 +13,6 @@ import {
   saveGeneratedAssetFile,
 } from "@/modules/generation/assets-fs"
 import {
-  getReferenceImageGenerationId,
   type Character,
   type ImageGeneration,
   type Setting,
@@ -107,7 +106,6 @@ export function createCharacter(
     continuityNotes: input.continuityNotes?.trim() || "",
     referenceImageUrl: undefined,
     referenceImageGenerationId: undefined,
-    latestImageGenerationId: undefined,
     createdAt: timestamp,
     updatedAt: timestamp,
   }
@@ -135,7 +133,6 @@ export function createSetting(
     continuityNotes: input.continuityNotes?.trim() || "",
     referenceImageUrl: undefined,
     referenceImageGenerationId: undefined,
-    latestImageGenerationId: undefined,
     createdAt: timestamp,
     updatedAt: timestamp,
   }
@@ -206,7 +203,7 @@ export async function generateCharacterImage(
     visualNotes: options.visualNotes ?? character.visualNotes,
   })
   const target: AssetImageModelTarget = "asset-character"
-  const referenceGenerationId = getReferenceImageGenerationId(character)
+  const referenceGenerationId = character.referenceImageGenerationId
   const previousGeneration =
     options.mode === "adjust" && referenceGenerationId
       ? workspace.imageGenerations.find(referenceGenerationId)
@@ -330,7 +327,6 @@ export async function generateCharacterImage(
     ...character,
     referenceImageUrl: savedImage?.url ?? character.referenceImageUrl,
     referenceImageGenerationId: generation.id,
-    latestImageGenerationId: generation.id,
     updatedAt: now(),
   })
 }
@@ -360,7 +356,7 @@ export async function generateSettingImage(
     visualNotes: options.sensoryNotes ?? setting.sensoryNotes,
   })
   const target: AssetImageModelTarget = "asset-setting"
-  const referenceGenerationId = getReferenceImageGenerationId(setting)
+  const referenceGenerationId = setting.referenceImageGenerationId
   const previousGeneration =
     options.mode === "adjust" && referenceGenerationId
       ? workspace.imageGenerations.find(referenceGenerationId)
@@ -484,7 +480,6 @@ export async function generateSettingImage(
     ...setting,
     referenceImageUrl: savedImage?.url ?? setting.referenceImageUrl,
     referenceImageGenerationId: generation.id,
-    latestImageGenerationId: generation.id,
     updatedAt: now(),
   })
 }
@@ -499,7 +494,6 @@ export function setCharacterReferenceImage(workspace: Workspace, characterId: st
     ...character,
     referenceImageUrl: generation.imageUrl ?? character.referenceImageUrl,
     referenceImageGenerationId: generation.id,
-    latestImageGenerationId: generation.id,
     updatedAt: now(),
   })
 }
@@ -514,7 +508,6 @@ export function setSettingReferenceImage(workspace: Workspace, settingId: string
     ...setting,
     referenceImageUrl: generation.imageUrl ?? setting.referenceImageUrl,
     referenceImageGenerationId: generation.id,
-    latestImageGenerationId: generation.id,
     updatedAt: now(),
   })
 }

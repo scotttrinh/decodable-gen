@@ -11,7 +11,6 @@ import {
   readGeneratedAssetFile,
   saveGeneratedAssetFile,
 } from "@/modules/generation/assets-fs"
-import { getReferenceImageGenerationId } from "@/modules/canon/types"
 import type { Illustration } from "@/modules/generation/types"
 import type { Workspace } from "@/modules/workspace/facade"
 
@@ -72,7 +71,7 @@ export async function generatePageIllustration(
   const imageParts: { bytes: Uint8Array; mediaType: string }[] = []
 
   for (const character of selectedCharacters) {
-    const referenceGenerationId = getReferenceImageGenerationId(character)
+    const referenceGenerationId = character.referenceImageGenerationId
     if (referenceGenerationId) {
       const gen = workspace.imageGenerations.find(referenceGenerationId)
       if (gen?.imagePath) {
@@ -88,7 +87,7 @@ export async function generatePageIllustration(
   }
 
   for (const setting of selectedSettings) {
-    const referenceGenerationId = getReferenceImageGenerationId(setting)
+    const referenceGenerationId = setting.referenceImageGenerationId
     if (referenceGenerationId) {
       const gen = workspace.imageGenerations.find(referenceGenerationId)
       if (gen?.imagePath) {

@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
@@ -227,5 +227,164 @@ describe("jsonl adapter", () => {
 
     const restarted = createWorkspace(createJsonlAdapter({ rootDir: tempDir, skipMigrationGuard: true }))
     expect(restarted.pages.findAll().some((page) => page.id === "page-temp")).toBe(false)
+  })
+
+  it("backfills canonical reference image generation ids during migration", async () => {
+    const dataDir = join(tempDir, ".data")
+    mkdirSync(dataDir, { recursive: true })
+    const now = "2026-05-08T00:00:00.000Z"
+    const legacyBook = {
+      id: "book-legacy",
+      slug: "legacy-book",
+      title: "Legacy Book",
+      subtitle: "Old format",
+      summary: "Book stored before the rename.",
+      readingLevel: "level-1",
+      phonicsFocus: [],
+      vocabularyFocus: [],
+      targetPageCount: 6,
+      activeDraftId: "draft-legacy",
+      status: "draft",
+      createdAt: now,
+      updatedAt: now,
+    }
+    const legacyDraft = {
+      id: "draft-legacy",
+      bookId: legacyBook.id,
+      outline: [],
+      pageOrder: [],
+      illustrationNotes: [],
+      exportFormats: ["web", "pdf"],
+      notes: "",
+      updatedAt: now,
+    }
+    const legacyCharacter = {
+      id: "character-legacy",
+      worldId: "world-legacy",
+      name: "Legacy Character",
+      description: "A legacy character.",
+      visualNotes: "Legacy visual notes.",
+      continuityNotes: "Keep the lantern in both hands.",
+      latestImageGenerationId: "character-generation-legacy",
+      createdAt: now,
+      updatedAt: now,
+    }
+    const legacySetting = {
+      id: "setting-legacy",
+      worldId: "world-legacy",
+      name: "Legacy Setting",
+      description: "A legacy setting.",
+      sensoryNotes: "Legacy sensory notes.",
+      continuityNotes: "Keep the windows open.",
+      latestImageGenerationId: "setting-generation-legacy",
+      createdAt: now,
+      updatedAt: now,
+    }
+    const legacyVersion = {
+      id: "version-legacy",
+      bookId: legacyBook.id,
+      label: "Legacy snapshot",
+      locked: false,
+      sourceDraftId: legacyDraft.id,
+      snapshot: {
+        world: {
+          id: "world-legacy",
+          name: "Legacy World",
+          description: "Legacy world",
+          createdAt: now,
+          updatedAt: now,
+        },
+        book: legacyBook,
+        draft: legacyDraft,
+        pages: [],
+        characters: [legacyCharacter],
+        settings: [legacySetting],
+        imageGenerations: [],
+      },
+      createdAt: now,
+      updatedAt: now,
+    }
+    const records = [
+      {
+        entityType: "world",
+        entityId: "world-legacy",
+        revision: 1,
+        timestamp: now,
+        payload: {
+          id: "world-legacy",
+          name: "Legacy World",
+          description: "Legacy world",
+          createdAt: now,
+          updatedAt: now,
+        },
+      },
+      { entityType: "book", entityId: legacyBook.id, revision: 1, timestamp: now, payload: legacyBook },
+      { entityType: "draft", entityId: legacyDraft.id, revision: 1, timestamp: now, payload: legacyDraft },
+      {
+        entityType: "character",
+        entityId: legacyCharacter.id,
+        revision: 1,
+        timestamp: now,
+        payload: legacyCharacter,
+      },
+      {
+        entityType: "setting",
+        entityId: legacySetting.id,
+        revision: 1,
+        timestamp: now,
+        payload: legacySetting,
+      },
+      {
+        entityType: "version",
+        entityId: legacyVersion.id,
+        revision: 1,
+        timestamp: now,
+        payload: legacyVersion,
+      },
+    ]
+    writeFileSync(
+      join(dataDir, "records.jsonl"),
+      `${records.map((record) => JSON.stringify(record)).join("\n")}\n`,
+    )
+
+    const runner = new MigrationRunner(tempDir)
+    await runner.up()
+
+    const migratedRecords = readFileSync(join(dataDir, "records.jsonl"), "utf8")
+      .trim()
+      .split("\n")
+      .map((line) => JSON.parse(line) as { entityType: string; entityId: string; payload: Record<string, unknown> })
+
+    const migratedCharacter = migratedRecords.find(
+      (record) => record.entityType === "character" && record.entityId === legacyCharacter.id,
+    )
+    const migratedSetting = migratedRecords.find(
+      (record) => record.entityType === "setting" && record.entityId === legacySetting.id,
+    )
+    const migratedVersion = migratedRecords.find(
+      (record) => record.entityType === "version" && record.entityId === legacyVersion.id,
+    )
+
+    expect(migratedCharacter?.payload.referenceImageGenerationId).toBe("character-generation-legacy")
+    expect(migratedCharacter?.payload).not.toHaveProperty("latestImageGenerationId")
+    expect(migratedSetting?.payload.referenceImageGenerationId).toBe("setting-generation-legacy")
+    expect(migratedSetting?.payload).not.toHaveProperty("latestImageGenerationId")
+
+    const versionSnapshot = migratedVersion?.payload.snapshot as {
+      characters?: Array<Record<string, unknown>>
+      settings?: Array<Record<string, unknown>>
+    }
+    expect(versionSnapshot.characters?.[0]?.referenceImageGenerationId).toBe("character-generation-legacy")
+    expect(versionSnapshot.characters?.[0]).not.toHaveProperty("latestImageGenerationId")
+    expect(versionSnapshot.settings?.[0]?.referenceImageGenerationId).toBe("setting-generation-legacy")
+    expect(versionSnapshot.settings?.[0]).not.toHaveProperty("latestImageGenerationId")
+
+    const ws = createWorkspace(createJsonlAdapter(tempDir))
+    expect(ws.characters.find(legacyCharacter.id)?.referenceImageGenerationId).toBe(
+      "character-generation-legacy",
+    )
+    expect(ws.settings.find(legacySetting.id)?.referenceImageGenerationId).toBe("setting-generation-legacy")
+    expect(ws.characters.find(legacyCharacter.id)).not.toHaveProperty("latestImageGenerationId")
+    expect(ws.settings.find(legacySetting.id)).not.toHaveProperty("latestImageGenerationId")
   })
 })

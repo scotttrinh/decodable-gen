@@ -190,7 +190,7 @@ describe("page illustration generation", () => {
     ws.characters.upsert({
       ...character,
       referenceImageUrl: referenceAsset.url,
-      latestImageGenerationId: "generation-reference",
+      referenceImageGenerationId: "generation-reference",
       updatedAt: "2026-05-10T00:02:00.000Z",
     })
 
