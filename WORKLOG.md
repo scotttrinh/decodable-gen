@@ -2,6 +2,9 @@
 
 ## 2026-05-11
 
+- Started Task 1.4 book editor state switching verification in `PLAN.md`; checking the current keyed `BookStudio` draft panel behavior and adding focused regression coverage if the existing tests only cover the initializer helper.
+- Added an explicit `createBookStudioDraftPanelKey` helper and regression tests proving selected book and draft changes produce distinct remount keys, so the overview form rehydrates from the newly selected book/draft instead of retaining stale local state.
+- Completed Task 1.4 after verifying `pnpm test src/components/book-studio-state.test.ts`, `pnpm test`, `pnpm build`, and `pnpm lint` all pass.
 - Started Task 1.3 lint hygiene in `PLAN.md`; checking the current lint baseline before making targeted cleanup changes.
 - Completed Task 1.3 lint hygiene after confirming the current baseline is clean with `pnpm lint`, `pnpm test`, and `pnpm build`; no source changes were needed because the acceptance criteria were already satisfied.
 - Marked the next incomplete ExecPlan item in `PLAN.md` as in progress: Phase 4's generation-button semantics decision.

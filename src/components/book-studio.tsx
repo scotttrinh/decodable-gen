@@ -36,7 +36,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Textarea } from "@/components/ui/textarea"
 import { toast } from "sonner"
-import { createBookStudioFormState } from "@/components/book-studio-state"
+import { createBookStudioDraftPanelKey, createBookStudioFormState } from "@/components/book-studio-state"
 import type { Book, Draft, Version } from "@/modules/book/types"
 import type { BookWorkspaceView as BookWorkspace } from "@/modules/workspace/types"
 import type { GenerationStep } from "@/modules/generation/types"
@@ -405,7 +405,7 @@ export function BookStudio({ workspace, selectedBookId }: BookStudioProps) {
           </TabsList>
 
           <BookStudioDraftPanel
-            key={`${selectedBook.id}:${selectedDraft?.id ?? "no-draft"}`}
+            key={createBookStudioDraftPanelKey(selectedBook, selectedDraft)}
             selectedBook={selectedBook}
             selectedDraft={selectedDraft}
           />

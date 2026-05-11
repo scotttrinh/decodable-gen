@@ -27,3 +27,7 @@ export function createBookStudioFormState(book?: Book, draft?: Draft): BookStudi
     illustrationNotes: draft?.illustrationNotes.join("\n") ?? "",
   }
 }
+
+export function createBookStudioDraftPanelKey(book: Book, draft?: Draft): string {
+  return `${book.id}:${draft?.id ?? "no-draft"}`
+}

@@ -74,7 +74,7 @@ This plan addresses the issues found in the implementation audit:
 - Open the style library.
 - Confirm style prompt snippets render correctly and do not show broken escaping.
 
-### Task 1.4: Verify Book Editor State Switching
+### Task 1.4: Verify Book Editor State Switching [complete]
 
 #### Scope
 
