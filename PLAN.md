@@ -359,7 +359,7 @@ Research notes:
 - The project currently uses Vitest in a Node environment and does not have a DOM/component rendering test harness. Prefer resolver, service, page element-tree, PDF smoke, lint, and build coverage over adding a React test stack solely for this phase.
 - PDF export is currently text-only; `@react-pdf/renderer` is present but does not yet exercise image rendering.
 
-### Task 5.1: Resolve, Select, Render, and Export Page Illustrations
+### Task 5.1: Resolve, Select, Render, and Export Page Illustrations [complete]
 
 #### Scope
 

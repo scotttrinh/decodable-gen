@@ -2,6 +2,9 @@
 
 ## 2026-05-11
 
+- Started Task 5.1 selected illustration resolution in `PLAN.md`; checking the current reader, PDF export, and selection flow so I can reuse one resolver, inline image bytes where needed, and keep the selection mutation narrow.
+- Completed Task 5.1 by splitting page-illustration selection from filesystem image decoding, wiring the reader and PDF export to the same selected/latest resolver, switching `savePageAction` back to text/prompt/asset-only edits, and revalidating the relevant routes.
+- Verified Task 5.1 with `pnpm test -- 'src/app/books/[bookId]/reader/page.test.ts'`, `pnpm test`, `pnpm lint`, and `pnpm build`.
 - Started Task 4.3 illustration generation button honesty in `PLAN.md`; checking whether the current `Illustration Prompts` flow is fully honest, persisted, and covered by tests, then tightening any missing UI or regression coverage.
 - Added regression coverage that the book-level illustration step persists editable prompt notes without creating page `Illustration` records, matching the current `Illustration Prompts` UI label.
 - Completed Task 4.3 after verifying `pnpm test src/modules/generation/service.test.ts`, `pnpm lint`, `pnpm test`, and `pnpm build`.

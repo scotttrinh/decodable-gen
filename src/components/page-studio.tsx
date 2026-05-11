@@ -18,6 +18,7 @@ import { DecodabilityPageFindings } from "@/components/decodability-ui"
 import { Input } from "@/components/ui/input"
 import { Separator } from "@/components/ui/separator"
 import { Textarea } from "@/components/ui/textarea"
+import { getPageIllustrationAltText, resolvePageIllustration } from "@/modules/book/illustration-selection"
 import { cn } from "@/lib/utils"
 import type { Page } from "@/modules/book/types"
 import type { DecodabilityPageReport } from "@/modules/decodability/types"
@@ -58,8 +59,8 @@ export function PageStudio({ workspace, page, decodability }: PageStudioProps) {
     .filter((i) => i.pageId === page.id)
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
 
-  const currentIllustration =
-    illustrations.find((i) => i.id === page.selectedIllustrationId) || illustrations[0]
+  const currentIllustration = resolvePageIllustration(page, illustrations)
+  const currentIllustrationAlt = getPageIllustrationAltText(page, currentIllustration)
 
   const [textForm, setTextForm] = React.useState({
     title: page.title,
@@ -96,7 +97,6 @@ export function PageStudio({ workspace, page, decodability }: PageStudioProps) {
         characterIds: extra?.characterIds ?? assetsForm.characterIds,
         settingIds: extra?.settingIds ?? assetsForm.settingIds,
         settingDescription: extra?.settingDescription ?? assetsForm.settingDescription,
-        selectedIllustrationId: page.selectedIllustrationId,
       })
       toast.success("Page saved")
       router.refresh()
@@ -248,7 +248,7 @@ export function PageStudio({ workspace, page, decodability }: PageStudioProps) {
                 <div className="relative h-80 w-full">
                   <Image
                     src={currentIllustration.assetUrl}
-                    alt={`Page ${page.order} illustration`}
+                    alt={currentIllustrationAlt}
                     fill
                     unoptimized
                     sizes="100vw"
@@ -270,23 +270,23 @@ export function PageStudio({ workspace, page, decodability }: PageStudioProps) {
                       key={illus.id}
                       type="button"
                       onClick={() => selectIllustration(illus.id)}
-                      className={cn(
-                        "shrink-0 overflow-hidden rounded-xl border-2 transition-all",
-                        illus.id === currentIllustration?.id
-                          ? "border-primary ring-2 ring-primary/20"
-                          : "border-transparent opacity-60 hover:opacity-100",
+                        className={cn(
+                          "shrink-0 overflow-hidden rounded-xl border-2 transition-all",
+                          illus.id === currentIllustration?.id
+                            ? "border-primary ring-2 ring-primary/20"
+                            : "border-transparent opacity-60 hover:opacity-100",
                       )}
                       title={formatTimestamp(illus.updatedAt)}
                       disabled={isPending}
                     >
-                      <Image
-                        src={illus.assetUrl}
-                        alt={`Illustration from ${formatTimestamp(illus.updatedAt)}`}
-                        width={112}
-                        height={80}
-                        unoptimized
-                        className="h-20 w-28 object-cover"
-                      />
+                        <Image
+                          src={illus.assetUrl}
+                        alt={`Page ${page.order} illustration from ${formatTimestamp(illus.updatedAt)}`}
+                          width={112}
+                          height={80}
+                          unoptimized
+                          className="h-20 w-28 object-cover"
+                        />
                     </button>
                   ) : null,
                 )}

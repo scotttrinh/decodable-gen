@@ -119,7 +119,6 @@ const pageFormSchema = z.object({
   characterIds: z.array(z.string()),
   settingIds: z.array(z.string()),
   settingDescription: z.string().optional(),
-  selectedIllustrationId: z.string().optional(),
 })
 
 const selectPageIllustrationSchema = z.object({
@@ -169,6 +168,7 @@ export async function saveBookDraftAction(formData: unknown) {
   }
   revalidatePath(`/books/${parsed.bookId}`)
   revalidatePath(`/books/${parsed.bookId}/reader`)
+  revalidatePath(`/api/books/${parsed.bookId}/pdf`)
   return { ok: true }
 }
 
@@ -185,7 +185,6 @@ export async function savePageAction(formData: unknown) {
     characterIds: parsed.characterIds,
     settingIds: parsed.settingIds,
     settingDescription: parsed.settingDescription,
-    selectedIllustrationId: parsed.selectedIllustrationId,
   })
   updateBook(ws, parsed.bookId, (book) => ({
     ...book,
@@ -201,6 +200,7 @@ export async function savePageAction(formData: unknown) {
   revalidatePath(`/books/${parsed.bookId}`)
   revalidatePath(`/books/${parsed.bookId}/reader`)
   revalidatePath(`/books/${parsed.bookId}/pages/${parsed.pageId}`)
+  revalidatePath(`/api/books/${parsed.bookId}/pdf`)
   return { ok: true }
 }
 
@@ -235,7 +235,9 @@ export async function generatePageIllustrationAction(input: unknown) {
     prompt: parsed.prompt,
   })
   revalidatePath(`/books/${parsed.bookId}`)
+  revalidatePath(`/books/${parsed.bookId}/reader`)
   revalidatePath(`/books/${parsed.bookId}/pages/${parsed.pageId}`)
+  revalidatePath(`/api/books/${parsed.bookId}/pdf`)
   return { ok: true }
 }
 
