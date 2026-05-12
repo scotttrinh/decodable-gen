@@ -1,5 +1,13 @@
 This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
 
+## Project Notes
+
+Decodable Gen is an OG-inspired book generator and editor, not a certified Orton-Gillingham curriculum or clinical reading intervention.
+
+- Deterministic validation helps surface likely decodability issues, but it does not replace educator review.
+- AI generation can fall back to local draft output when a model request is unavailable, so generated content should still be reviewed before use.
+- Reader and PDF exports reflect the current canonical book state, including selected illustrations and other saved edits.
+
 ## Getting Started
 
 First, run the development server:

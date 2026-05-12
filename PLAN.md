@@ -540,7 +540,7 @@ This phase combines schema enforcement, identity normalization, repair/reporting
 
 This phase is intentionally verification and documentation heavy. It should happen after the implementation phases land, and it is the right place to record intentional limitations instead of creating more code-only microtasks.
 
-### Task 8.1: Run Full Local Workflow and Document Remaining Limits
+### Task 8.1: Run Full Local Workflow and Document Remaining Limits [complete]
 
 #### Scope
 

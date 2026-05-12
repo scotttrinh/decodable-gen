@@ -2,6 +2,8 @@
 
 ## 2026-05-11
 
+- Started Task 8.1 full local workflow verification in `PLAN.md`; checking the remaining product limits and README wording while I run the end-to-end local checks.
+- Completed Task 8.1 by documenting the app as OG-inspired rather than certified, calling out deterministic validation and local fallback draft generation in `README.md`, and verifying `pnpm lint`, `pnpm test`, `pnpm build`, and `pnpm migrate:status`.
 - Started Task 7.1 page generation contract hardening in `PLAN.md`; tightening the wizard page pipeline so it repairs bad AI output into app-owned pages, exact page counts, and richer job output.
 - Completed Task 7.1 by making page generation validate a stricter schema, normalize and repair generated pages to the book's exact target count, strip unknown asset ids, and record repair metadata alongside decodability results.
 - Verified the Task 7.1 change with `pnpm test src/modules/generation/service.test.ts`, `pnpm lint`, `pnpm test`, and `pnpm build`.
