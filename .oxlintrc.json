@@ -1,0 +1,13 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "ignorePatterns": [".next/**", "out/**", "build/**", "next-env.d.ts"],
+  "options": {
+    "typeAware": true
+  },
+  "plugins": ["nextjs", "typescript"],
+  "rules": {
+    "nextjs/no-img-element": "error",
+    "typescript/no-floating-promises": "error",
+    "typescript/no-misused-promises": "error"
+  }
+}

@@ -164,15 +164,60 @@ export function updatePage(
   })
 }
 
+export function selectPageIllustration(
+  workspace: Workspace,
+  bookId: string,
+  pageId: string,
+  illustrationId: string,
+) {
+  const snapshot = workspace.bookSnapshot(bookId)
+  if (!snapshot) throw new Error(`Book ${bookId} not found`)
+  const page = snapshot.pages.find((entry) => entry.id === pageId)
+  if (!page) throw new Error(`Page ${pageId} not found`)
+
+  const illustration = workspace.illustrations.find(illustrationId)
+  if (!illustration || illustration.pageId !== pageId || illustration.bookId !== bookId) {
+    throw new Error(`Illustration ${illustrationId} not found for page ${pageId}`)
+  }
+
+  return updatePage(workspace, bookId, pageId, {
+    selectedIllustrationId: illustration.id,
+  })
+}
+
 export function saveBookSnapshot(workspace: Workspace, snapshot: BookSnapshot) {
+  const nextPageOrder = snapshot.pages.map((page) => page.id)
+  const currentPages = workspace.pages.findAll().filter((page) => page.bookId === snapshot.book.id)
+  const nextPageIds = new Set(nextPageOrder)
+  const pageOrderUpdatedAt =
+    snapshot.draft.pageOrder.length === nextPageOrder.length &&
+    snapshot.draft.pageOrder.every((pageId, index) => pageId === nextPageOrder[index])
+      ? snapshot.draft.updatedAt
+      : getNow()
+  for (const page of currentPages) {
+    if (!nextPageIds.has(page.id)) {
+      workspace.pages.delete(page.id)
+    }
+  }
   workspace.worlds.upsert(snapshot.world)
   workspace.books.upsert(snapshot.book)
-  workspace.drafts.upsert(snapshot.draft)
+  workspace.drafts.upsert({
+    ...snapshot.draft,
+    pageOrder: nextPageOrder,
+    updatedAt: pageOrderUpdatedAt,
+  })
   for (const page of snapshot.pages) workspace.pages.upsert(page)
   for (const character of snapshot.characters) workspace.characters.upsert(character)
   for (const setting of snapshot.settings) workspace.settings.upsert(setting)
   for (const imageGeneration of snapshot.imageGenerations) workspace.imageGenerations.upsert(imageGeneration)
-  return snapshot
+  return {
+    ...snapshot,
+    draft: {
+      ...snapshot.draft,
+      pageOrder: nextPageOrder,
+      updatedAt: pageOrderUpdatedAt,
+    },
+  }
 }
 
 export function createVersionFromDraft(

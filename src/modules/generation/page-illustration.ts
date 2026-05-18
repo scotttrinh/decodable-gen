@@ -71,8 +71,9 @@ export async function generatePageIllustration(
   const imageParts: { bytes: Uint8Array; mediaType: string }[] = []
 
   for (const character of selectedCharacters) {
-    if (character.latestImageGenerationId) {
-      const gen = workspace.imageGenerations.find(character.latestImageGenerationId)
+    const referenceGenerationId = character.referenceImageGenerationId
+    if (referenceGenerationId) {
+      const gen = workspace.imageGenerations.find(referenceGenerationId)
       if (gen?.imagePath) {
         const file = readGeneratedAssetFile(gen.imagePath)
         if (file) {
@@ -86,8 +87,9 @@ export async function generatePageIllustration(
   }
 
   for (const setting of selectedSettings) {
-    if (setting.latestImageGenerationId) {
-      const gen = workspace.imageGenerations.find(setting.latestImageGenerationId)
+    const referenceGenerationId = setting.referenceImageGenerationId
+    if (referenceGenerationId) {
+      const gen = workspace.imageGenerations.find(referenceGenerationId)
       if (gen?.imagePath) {
         const file = readGeneratedAssetFile(gen.imagePath)
         if (file) {

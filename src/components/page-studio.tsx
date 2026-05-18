@@ -2,24 +2,33 @@
 
 import * as React from "react"
 import Link from "next/link"
+import Image from "next/image"
 import { useRouter } from "next/navigation"
 import { ArrowLeftIcon, ImageIcon, SaveIcon, ScrollTextIcon, SparklesIcon, UsersIcon } from "lucide-react"
 import { toast } from "sonner"
 
-import { generatePageIllustrationAction, savePageAction } from "@/app/actions"
+import {
+  generatePageIllustrationAction,
+  savePageAction,
+  selectPageIllustrationAction,
+} from "@/app/actions"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { DecodabilityPageFindings } from "@/components/decodability-ui"
 import { Input } from "@/components/ui/input"
 import { Separator } from "@/components/ui/separator"
 import { Textarea } from "@/components/ui/textarea"
+import { getPageIllustrationAltText, resolvePageIllustration } from "@/modules/book/illustration-selection"
 import { cn } from "@/lib/utils"
 import type { Page } from "@/modules/book/types"
+import type { DecodabilityPageReport } from "@/modules/decodability/types"
 import type { Illustration } from "@/modules/generation/types"
 import type { BookWorkspaceView as BookWorkspace } from "@/modules/workspace/types"
 
 type PageStudioProps = {
   workspace: BookWorkspace
   page: Page
+  decodability?: DecodabilityPageReport
 }
 
 function formatTimestamp(value: string) {
@@ -32,7 +41,7 @@ function formatTimestamp(value: string) {
   }).format(new Date(value))
 }
 
-export function PageStudio({ workspace, page }: PageStudioProps) {
+export function PageStudio({ workspace, page, decodability }: PageStudioProps) {
   const router = useRouter()
   const [isPending, startTransition] = React.useTransition()
 
@@ -50,8 +59,8 @@ export function PageStudio({ workspace, page }: PageStudioProps) {
     .filter((i) => i.pageId === page.id)
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
 
-  const currentIllustration =
-    illustrations.find((i) => i.id === page.selectedIllustrationId) || illustrations[0]
+  const currentIllustration = resolvePageIllustration(page, illustrations)
+  const currentIllustrationAlt = getPageIllustrationAltText(page, currentIllustration)
 
   const [textForm, setTextForm] = React.useState({
     title: page.title,
@@ -68,31 +77,11 @@ export function PageStudio({ workspace, page }: PageStudioProps) {
     settingDescription: page.settingDescription ?? "",
   })
 
-  React.useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setTextForm({
-      title: page.title,
-      text: page.text,
-      phonics: page.phonics.join(", "),
-      vocabulary: page.vocabulary.join(", "),
-    })
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setIllustrationPrompt(page.illustrationPrompt)
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setAssetsForm({
-      characterIds: page.characterIds,
-      settingIds: page.settingIds,
-      settingDescription: page.settingDescription ?? "",
-    })
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [page.id])
-
   const savePage = (
     extra?: Partial<{
       characterIds: string[]
       settingIds: string[]
       settingDescription: string
-      selectedIllustrationId: string
     }>,
   ) => {
     if (!selectedBook) return
@@ -108,7 +97,6 @@ export function PageStudio({ workspace, page }: PageStudioProps) {
         characterIds: extra?.characterIds ?? assetsForm.characterIds,
         settingIds: extra?.settingIds ?? assetsForm.settingIds,
         settingDescription: extra?.settingDescription ?? assetsForm.settingDescription,
-        selectedIllustrationId: extra?.selectedIllustrationId ?? page.selectedIllustrationId,
       })
       toast.success("Page saved")
       router.refresh()
@@ -116,7 +104,16 @@ export function PageStudio({ workspace, page }: PageStudioProps) {
   }
 
   const selectIllustration = (illustrationId: string) => {
-    savePage({ selectedIllustrationId: illustrationId })
+    if (!selectedBook) return
+    startTransition(async () => {
+      await selectPageIllustrationAction({
+        bookId: selectedBook.id,
+        pageId: page.id,
+        illustrationId,
+      })
+      toast.success("Illustration selected")
+      router.refresh()
+    })
   }
 
   const generateIllustration = () => {
@@ -170,6 +167,7 @@ export function PageStudio({ workspace, page }: PageStudioProps) {
       <div className="grid gap-4 xl:grid-cols-[20rem_minmax(0,1fr)_22rem]">
         {/* Left: text editing */}
         <div className="space-y-4">
+          <DecodabilityPageFindings report={decodability} />
           <section className="rounded-3xl border bg-card p-4 shadow-sm">
             <div className="mb-3 flex items-center gap-2">
               <ScrollTextIcon className="size-4 text-primary" aria-hidden="true" />
@@ -247,12 +245,16 @@ export function PageStudio({ workspace, page }: PageStudioProps) {
 
             <div className="overflow-hidden rounded-2xl border bg-muted/30">
               {currentIllustration?.assetUrl ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={currentIllustration.assetUrl}
-                  alt={`Page ${page.order} illustration`}
-                  className="h-80 w-full object-contain"
-                />
+                <div className="relative h-80 w-full">
+                  <Image
+                    src={currentIllustration.assetUrl}
+                    alt={currentIllustrationAlt}
+                    fill
+                    unoptimized
+                    sizes="100vw"
+                    className="object-contain"
+                  />
+                </div>
               ) : (
                 <div className="grid h-80 place-items-center p-8 text-center text-sm text-muted-foreground">
                   No illustration yet. Add a prompt below and click Generate.
@@ -268,21 +270,23 @@ export function PageStudio({ workspace, page }: PageStudioProps) {
                       key={illus.id}
                       type="button"
                       onClick={() => selectIllustration(illus.id)}
-                      className={cn(
-                        "shrink-0 overflow-hidden rounded-xl border-2 transition-all",
-                        illus.id === currentIllustration?.id
-                          ? "border-primary ring-2 ring-primary/20"
-                          : "border-transparent opacity-60 hover:opacity-100",
+                        className={cn(
+                          "shrink-0 overflow-hidden rounded-xl border-2 transition-all",
+                          illus.id === currentIllustration?.id
+                            ? "border-primary ring-2 ring-primary/20"
+                            : "border-transparent opacity-60 hover:opacity-100",
                       )}
                       title={formatTimestamp(illus.updatedAt)}
                       disabled={isPending}
                     >
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={illus.assetUrl}
-                        alt={`Illustration from ${formatTimestamp(illus.updatedAt)}`}
-                        className="h-20 w-28 object-cover"
-                      />
+                        <Image
+                          src={illus.assetUrl}
+                        alt={`Page ${page.order} illustration from ${formatTimestamp(illus.updatedAt)}`}
+                          width={112}
+                          height={80}
+                          unoptimized
+                          className="h-20 w-28 object-cover"
+                        />
                     </button>
                   ) : null,
                 )}

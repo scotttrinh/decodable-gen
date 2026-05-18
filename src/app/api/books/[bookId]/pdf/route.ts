@@ -6,12 +6,13 @@ export async function GET(
   { params }: { params: Promise<{ bookId: string }> },
 ) {
   const { bookId } = await params
-  const snapshot = getWorkspace().bookSnapshot(bookId)
+  const workspace = getWorkspace()
+  const snapshot = workspace.bookSnapshot(bookId)
   if (!snapshot) {
     return new Response("Not Found", { status: 404 })
   }
 
-  const buffer = await renderBookPdfBuffer(snapshot)
+  const buffer = await renderBookPdfBuffer(snapshot, workspace.snapshot().illustrations)
 
   return new Response(new Uint8Array(buffer), {
     headers: {

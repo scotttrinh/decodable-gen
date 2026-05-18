@@ -19,9 +19,8 @@ function inferLegacyWorldId(records: JsonlRecord[]) {
     if (!WORLD_BEARING_TYPES.has(record.entityType)) return false
     return typeof (record.payload as Record<string, unknown> | undefined)?.worldId === "string"
   })
-  return typeof (worldIdFromPayload?.payload as Record<string, unknown> | undefined)?.worldId === "string"
-    ? String((worldIdFromPayload?.payload as Record<string, unknown>).worldId)
-    : "world-default"
+  const worldPayload = worldIdFromPayload?.payload as Record<string, unknown> | undefined
+  return typeof worldPayload?.worldId === "string" ? String(worldPayload.worldId) : "world-default"
 }
 
 function withWorldId(payload: unknown, worldId: string) {
@@ -29,14 +28,6 @@ function withWorldId(payload: unknown, worldId: string) {
   return {
     ...raw,
     worldId: typeof raw.worldId === "string" ? raw.worldId : worldId,
-  }
-}
-
-function withCreatedAt(payload: unknown, record: JsonlRecord) {
-  const raw = (payload ?? {}) as Record<string, unknown>
-  return {
-    ...raw,
-    createdAt: typeof raw.createdAt === "string" ? raw.createdAt : record.timestamp,
   }
 }
 
@@ -79,6 +70,7 @@ function normalizeLegacyAssetProject(record: JsonlRecord, worldId: string): Json
             continuityNotes: typeof raw.continuityNotes === "string" ? raw.continuityNotes : "",
             styleGuide: typeof raw.styleGuide === "string" ? raw.styleGuide : undefined,
             referenceImageUrl: imageUrl,
+            referenceImageGenerationId: imageUrl ? latestImageGenerationId : undefined,
             latestImageGenerationId: imageUrl ? latestImageGenerationId : undefined,
             createdAt,
             updatedAt: record.timestamp,
@@ -98,6 +90,7 @@ function normalizeLegacyAssetProject(record: JsonlRecord, worldId: string): Json
             continuityNotes: typeof raw.continuityNotes === "string" ? raw.continuityNotes : "",
             styleGuide: typeof raw.styleGuide === "string" ? raw.styleGuide : undefined,
             referenceImageUrl: imageUrl,
+            referenceImageGenerationId: imageUrl ? latestImageGenerationId : undefined,
             latestImageGenerationId: imageUrl ? latestImageGenerationId : undefined,
             createdAt,
             updatedAt: record.timestamp,
@@ -237,6 +230,12 @@ function normalizeVersionPayload(payload: unknown, { records, record }: { record
             typeof rawCharacter.referenceImageUrl === "string"
               ? rawCharacter.referenceImageUrl
               : undefined,
+          referenceImageGenerationId:
+            typeof rawCharacter.referenceImageGenerationId === "string"
+              ? rawCharacter.referenceImageGenerationId
+              : typeof rawCharacter.latestImageGenerationId === "string"
+                ? rawCharacter.latestImageGenerationId
+                : undefined,
           latestImageGenerationId:
             typeof rawCharacter.latestImageGenerationId === "string"
               ? rawCharacter.latestImageGenerationId
@@ -260,6 +259,12 @@ function normalizeVersionPayload(payload: unknown, { records, record }: { record
             typeof rawSetting.referenceImageUrl === "string"
               ? rawSetting.referenceImageUrl
               : undefined,
+          referenceImageGenerationId:
+            typeof rawSetting.referenceImageGenerationId === "string"
+              ? rawSetting.referenceImageGenerationId
+              : typeof rawSetting.latestImageGenerationId === "string"
+                ? rawSetting.latestImageGenerationId
+                : undefined,
           latestImageGenerationId:
             typeof rawSetting.latestImageGenerationId === "string"
               ? rawSetting.latestImageGenerationId
@@ -315,14 +320,16 @@ export const migration: Migration = {
     const output: JsonlRecord[] = []
 
     for (const record of records) {
-      if (record.entityType === ("chapter" as any) || record.entityType === ("assetProjectVersion" as any)) {
+      const entityType = record.entityType as string
+
+      if (entityType === "chapter" || entityType === "assetProjectVersion") {
         continue
       }
-      if (record.entityType === ("assetProject" as any)) {
+      if (entityType === "assetProject") {
         output.push(...normalizeLegacyAssetProject(record, worldId))
         continue
       }
-      if (record.entityType === "character" || record.entityType === "setting") {
+      if (entityType === "character" || entityType === "setting") {
         const raw = (record.payload ?? {}) as Record<string, unknown>
         const base = {
           id: typeof raw.id === "string" ? raw.id : record.entityId,
@@ -363,7 +370,7 @@ export const migration: Migration = {
         })
         continue
       }
-      if (record.entityType === "imageGeneration") {
+      if (entityType === "imageGeneration") {
         const raw = (record.payload ?? {}) as Record<string, unknown>
         output.push({
           ...record,
@@ -386,11 +393,11 @@ export const migration: Migration = {
         })
         continue
       }
-      if (record.entityType === "generationJob") {
+      if (entityType === "generationJob") {
         output.push(normalizeLegacyGenerationJob(record))
         continue
       }
-      if (record.entityType === "page") {
+      if (entityType === "page") {
         const raw = (record.payload ?? {}) as Record<string, unknown>
         output.push({
           ...record,
@@ -411,14 +418,14 @@ export const migration: Migration = {
         })
         continue
       }
-      if (record.entityType === "book") {
+      if (entityType === "book") {
         output.push({
           ...record,
           payload: withWorldId(record.payload, worldId),
         })
         continue
       }
-      if (record.entityType === "draft") {
+      if (entityType === "draft") {
         const raw = (record.payload ?? {}) as Record<string, unknown>
         output.push({
           ...record,
@@ -435,7 +442,7 @@ export const migration: Migration = {
         })
         continue
       }
-      if (record.entityType === "version") {
+      if (entityType === "version") {
         output.push({
           ...record,
           payload: normalizeVersionPayload(record.payload, { records, record }),

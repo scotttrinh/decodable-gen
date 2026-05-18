@@ -21,6 +21,7 @@ export type JsonlRecord = {
   revision: number
   timestamp: string
   payload: unknown
+  deleted?: boolean
 }
 
 export type StoreIndex = {

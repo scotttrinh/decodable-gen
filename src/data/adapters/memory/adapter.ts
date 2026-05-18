@@ -26,6 +26,7 @@ export function createInMemoryAdapter(initialRecords: JsonlRecord[] = []): Persi
         revision: input.revision ?? currentRevision(input.entityType, input.entityId),
         timestamp: input.timestamp ?? new Date().toISOString(),
         payload: input.payload,
+        deleted: input.deleted,
       }
       records.push(record)
       seeded = true

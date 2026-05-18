@@ -1,7 +1,8 @@
 "use client"
 
 import * as React from "react"
-import { PaletteIcon, PlusIcon, SaveIcon, Trash2Icon } from "lucide-react"
+import Image from "next/image"
+import { PaletteIcon, PlusIcon, SaveIcon } from "lucide-react"
 import { toast } from "sonner"
 
 import { createStyleAction, saveStyleAction } from "@/app/actions"
@@ -102,11 +103,16 @@ export function StyleLibrary({ workspace }: StyleLibraryProps) {
           >
             <div className="aspect-[4/3] w-full bg-muted/30 p-8 flex items-center justify-center border-b group-hover:bg-muted/50 transition-colors">
               {style.imageUrl ? (
-                <img
-                  src={style.imageUrl}
-                  alt={style.name}
-                  className="size-full object-cover"
-                />
+                <div className="relative size-full">
+                  <Image
+                    src={style.imageUrl}
+                    alt={style.name}
+                    fill
+                    unoptimized
+                    sizes="(min-width: 1280px) 25vw, (min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"
+                    className="object-cover"
+                  />
+                </div>
               ) : (
                 <PaletteIcon className="size-12 text-muted-foreground/40" />
               )}
@@ -125,7 +131,7 @@ export function StyleLibrary({ workspace }: StyleLibraryProps) {
                 <div className="h-px flex-1 bg-border" />
               </div>
               <p className="mt-2 line-clamp-2 text-xs italic text-muted-foreground/80">
-                "{style.promptSnippet}"
+                &quot;{style.promptSnippet}&quot;
               </p>
             </div>
           </button>

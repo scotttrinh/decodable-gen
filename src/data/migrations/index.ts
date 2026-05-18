@@ -19,8 +19,8 @@ export async function getRegisteredMigrations(): Promise<Migration[]> {
   for (const file of migrationFiles) {
     const filePath = path.join(__dirname, file)
     // tsx allows importing .ts files directly
-    const module = await import(filePath)
-    const migration = module.migration as Migration
+    const migrationModule = await import(filePath)
+    const migration = migrationModule.migration as Migration
 
     if (!migration) {
       throw new Error(`Migration file ${file} does not export a 'migration' object.`)

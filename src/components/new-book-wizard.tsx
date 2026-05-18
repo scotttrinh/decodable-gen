@@ -24,7 +24,7 @@ type NewBookWizardProps = {
   initialWorldId?: string
 }
 
-type WorldChoice = string | "__new__"
+type WorldChoice = string
 
 const stepLabels = ["Idea", "Focus", "Cast", "Review"] as const
 

@@ -12,7 +12,11 @@ import {
   readGeneratedAssetFile,
   saveGeneratedAssetFile,
 } from "@/modules/generation/assets-fs"
-import type { Character, ImageGeneration, Setting } from "@/modules/canon/types"
+import {
+  type Character,
+  type ImageGeneration,
+  type Setting,
+} from "@/modules/canon/types"
 import type { Workspace } from "@/modules/workspace/facade"
 
 import { composeDetailedPrompt } from "@/modules/canon/prompts"
@@ -101,7 +105,7 @@ export function createCharacter(
     visualNotes: input.visualNotes?.trim() || "",
     continuityNotes: input.continuityNotes?.trim() || "",
     referenceImageUrl: undefined,
-    latestImageGenerationId: undefined,
+    referenceImageGenerationId: undefined,
     createdAt: timestamp,
     updatedAt: timestamp,
   }
@@ -128,7 +132,7 @@ export function createSetting(
     sensoryNotes: input.sensoryNotes?.trim() || "",
     continuityNotes: input.continuityNotes?.trim() || "",
     referenceImageUrl: undefined,
-    latestImageGenerationId: undefined,
+    referenceImageGenerationId: undefined,
     createdAt: timestamp,
     updatedAt: timestamp,
   }
@@ -179,6 +183,7 @@ export async function generateCharacterImage(
   characterId: string,
   options: {
     adjustments?: string
+    promote?: boolean
     mode?: "generate" | "adjust"
     name?: string
     description?: string
@@ -199,10 +204,12 @@ export async function generateCharacterImage(
     visualNotes: options.visualNotes ?? character.visualNotes,
   })
   const target: AssetImageModelTarget = "asset-character"
+  const referenceGenerationId = character.referenceImageGenerationId
   const previousGeneration =
-    options.mode === "adjust" && character.latestImageGenerationId
-      ? workspace.imageGenerations.find(character.latestImageGenerationId)
+    options.mode === "adjust" && referenceGenerationId
+      ? workspace.imageGenerations.find(referenceGenerationId)
       : undefined
+  const shouldPromote = options.mode !== "adjust" && (options.promote ?? !referenceGenerationId)
 
   let generatedImageBytes: Uint8Array | undefined
   let mediaType = "image/png"
@@ -311,10 +318,17 @@ export async function generateCharacterImage(
     source,
   })
 
+  if (options.mode === "adjust") {
+    return workspace.characters.upsert({
+      ...character,
+      updatedAt: now(),
+    })
+  }
+
   return workspace.characters.upsert({
     ...character,
-    referenceImageUrl: savedImage?.url ?? character.referenceImageUrl,
-    latestImageGenerationId: generation.id,
+    referenceImageUrl: shouldPromote ? savedImage?.url ?? character.referenceImageUrl : character.referenceImageUrl,
+    referenceImageGenerationId: shouldPromote ? generation.id : character.referenceImageGenerationId,
     updatedAt: now(),
   })
 }
@@ -324,6 +338,7 @@ export async function generateSettingImage(
   settingId: string,
   options: {
     adjustments?: string
+    promote?: boolean
     mode?: "generate" | "adjust"
     name?: string
     description?: string
@@ -344,10 +359,12 @@ export async function generateSettingImage(
     visualNotes: options.sensoryNotes ?? setting.sensoryNotes,
   })
   const target: AssetImageModelTarget = "asset-setting"
+  const referenceGenerationId = setting.referenceImageGenerationId
   const previousGeneration =
-    options.mode === "adjust" && setting.latestImageGenerationId
-      ? workspace.imageGenerations.find(setting.latestImageGenerationId)
+    options.mode === "adjust" && referenceGenerationId
+      ? workspace.imageGenerations.find(referenceGenerationId)
       : undefined
+  const shouldPromote = options.mode !== "adjust" && (options.promote ?? !referenceGenerationId)
 
   let generatedImageBytes: Uint8Array | undefined
   let mediaType = "image/png"
@@ -456,10 +473,17 @@ export async function generateSettingImage(
     source,
   })
 
+  if (options.mode === "adjust") {
+    return workspace.settings.upsert({
+      ...setting,
+      updatedAt: now(),
+    })
+  }
+
   return workspace.settings.upsert({
     ...setting,
-    referenceImageUrl: savedImage?.url ?? setting.referenceImageUrl,
-    latestImageGenerationId: generation.id,
+    referenceImageUrl: shouldPromote ? savedImage?.url ?? setting.referenceImageUrl : setting.referenceImageUrl,
+    referenceImageGenerationId: shouldPromote ? generation.id : setting.referenceImageGenerationId,
     updatedAt: now(),
   })
 }
@@ -473,7 +497,7 @@ export function setCharacterReferenceImage(workspace: Workspace, characterId: st
   return workspace.characters.upsert({
     ...character,
     referenceImageUrl: generation.imageUrl ?? character.referenceImageUrl,
-    latestImageGenerationId: generation.id,
+    referenceImageGenerationId: generation.id,
     updatedAt: now(),
   })
 }
@@ -487,7 +511,7 @@ export function setSettingReferenceImage(workspace: Workspace, settingId: string
   return workspace.settings.upsert({
     ...setting,
     referenceImageUrl: generation.imageUrl ?? setting.referenceImageUrl,
-    latestImageGenerationId: generation.id,
+    referenceImageGenerationId: generation.id,
     updatedAt: now(),
   })
 }

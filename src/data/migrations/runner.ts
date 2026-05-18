@@ -3,7 +3,7 @@ import path from "node:path"
 import { createJsonlAdapter } from "@/data/adapters/jsonl/adapter"
 import { resolveJsonlPaths } from "@/data/adapters/jsonl/paths"
 import type { JsonlRecord } from "@/data/adapters/types"
-import type { Migration, MigrationRecordPayload, MigrationStatus } from "./types"
+import type { MigrationRecordPayload, MigrationStatus } from "./types"
 import { getRegisteredMigrations } from "./index"
 
 export class MigrationRunner {
@@ -21,21 +21,21 @@ export class MigrationRunner {
     const migrations = await getRegisteredMigrations()
     const adapter = this.getAdapter()
     const records = adapter.readRecords()
-    
-    const migrationRecords = records.filter(r => r.entityType === "migration")
-    
-    return migrations.map(m => {
+
+    const migrationRecords = records.filter((record) => record.entityType === "migration")
+
+    return migrations.map((migration) => {
       const history = migrationRecords
-        .filter(r => r.entityId === m.id)
+        .filter((record) => record.entityId === migration.id)
         .sort((a, b) => b.revision - a.revision)
-      
+
       const latest = history[0]
       const applied = latest ? (latest.payload as MigrationRecordPayload).direction === "up" : false
-      
+
       return {
-        id: m.id,
+        id: migration.id,
         applied,
-        appliedAt: applied ? latest.timestamp : null
+        appliedAt: applied ? latest.timestamp : null,
       }
     })
   }
@@ -43,7 +43,7 @@ export class MigrationRunner {
   async up(options: { to?: string } = {}): Promise<void> {
     const statuses = await this.status()
     const migrations = await getRegisteredMigrations()
-    
+
     const pending = statuses.filter(s => !s.applied)
     if (pending.length === 0) {
       console.log("No pending migrations.")
@@ -68,19 +68,19 @@ export class MigrationRunner {
     for (const status of toApply) {
       const migration = migrations.find(m => m.id === status.id)!
       console.log(`Applying migration: ${migration.id} - ${migration.description}`)
-      
+
       const adapter = this.getAdapter()
       const records = adapter.readRecords()
       const updatedRecords = migration.up(records)
-      
+
       const migrationRecord: JsonlRecord = {
         entityType: "migration",
         entityId: migration.id,
         revision: this.getNextRevision(records, "migration", migration.id),
         timestamp: new Date().toISOString(),
-        payload: { direction: "up" } as MigrationRecordPayload
+        payload: { direction: "up" } as MigrationRecordPayload,
       }
-      
+
       adapter.rewriteStore([...updatedRecords, migrationRecord])
     }
   }
@@ -103,19 +103,19 @@ export class MigrationRunner {
     for (const status of toRollback) {
       const migration = migrations.find(m => m.id === status.id)!
       console.log(`Rolling back migration: ${migration.id}`)
-      
+
       const adapter = this.getAdapter()
       const records = adapter.readRecords()
       const updatedRecords = migration.down(records)
-      
+
       const migrationRecord: JsonlRecord = {
         entityType: "migration",
         entityId: migration.id,
         revision: this.getNextRevision(records, "migration", migration.id),
         timestamp: new Date().toISOString(),
-        payload: { direction: "down" } as MigrationRecordPayload
+        payload: { direction: "down" } as MigrationRecordPayload,
       }
-      
+
       adapter.rewriteStore([...updatedRecords, migrationRecord])
     }
   }

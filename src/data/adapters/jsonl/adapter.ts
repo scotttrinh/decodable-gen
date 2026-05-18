@@ -82,8 +82,13 @@ export function createJsonlAdapter(
   function rebuildIndex(records: JsonlRecord[]): StoreIndex {
     const index = emptyIndex()
     index.updatedAt = new Date().toISOString()
+    const latestRecords = new Map<string, JsonlRecord>()
     for (const record of records) {
-      index.latestByEntityKey[`${record.entityType}:${record.entityId}`] = record.revision
+      latestRecords.set(`${record.entityType}:${record.entityId}`, record)
+    }
+    for (const [key, record] of latestRecords.entries()) {
+      index.latestByEntityKey[key] = record.revision
+      if (record.deleted) continue
       const ids = index.entityIdsByType[record.entityType]
       if (!ids.includes(record.entityId)) ids.push(record.entityId)
     }
@@ -158,6 +163,7 @@ export function createJsonlAdapter(
       revision: input.revision ?? currentRevision(records, input.entityType, input.entityId),
       timestamp: input.timestamp ?? new Date().toISOString(),
       payload: input.payload,
+      deleted: input.deleted,
     }
     appendFileSync(recordsPath, `${JSON.stringify(record)}\n`)
 
@@ -168,7 +174,11 @@ export function createJsonlAdapter(
       index.entityIdsByType[record.entityType] = []
     }
     const ids = index.entityIdsByType[record.entityType]
-    if (!ids.includes(record.entityId)) ids.push(record.entityId)
+    if (record.deleted) {
+      index.entityIdsByType[record.entityType] = ids.filter((id) => id !== record.entityId)
+    } else if (!ids.includes(record.entityId)) {
+      ids.push(record.entityId)
+    }
     writeIndex(index)
     return record
   }

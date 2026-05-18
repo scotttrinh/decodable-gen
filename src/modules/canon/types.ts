@@ -11,7 +11,7 @@ export const characterSchema = z.object({
   visualNotes: z.string(),
   continuityNotes: z.string(),
   referenceImageUrl: z.string().optional(),
-  latestImageGenerationId: z.string().optional(),
+  referenceImageGenerationId: z.string().optional(),
   createdAt: isoTimestampSchema,
   updatedAt: isoTimestampSchema,
 })
@@ -24,7 +24,7 @@ export const settingSchema = z.object({
   sensoryNotes: z.string(),
   continuityNotes: z.string(),
   referenceImageUrl: z.string().optional(),
-  latestImageGenerationId: z.string().optional(),
+  referenceImageGenerationId: z.string().optional(),
   createdAt: isoTimestampSchema,
   updatedAt: isoTimestampSchema,
 })

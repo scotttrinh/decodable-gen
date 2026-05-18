@@ -2,6 +2,7 @@
 
 import * as React from "react"
 import Link from "next/link"
+import Image from "next/image"
 import { useRouter } from "next/navigation"
 import {
   FileTextIcon,
@@ -14,14 +15,6 @@ import {
 } from "lucide-react"
 import { toast } from "sonner"
 
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectSeparator,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
 import {
   createCharacterAction,
   createSettingAction,
@@ -37,6 +30,11 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Separator } from "@/components/ui/separator"
 import { Textarea } from "@/components/ui/textarea"
+import {
+  getAssetStudioGenerationStatusLabel,
+  getAssetStudioGenerationToast,
+  getAssetStudioIntroCopy,
+} from "@/components/asset-studio-copy"
 import type { BookWorkspaceView as BookWorkspace } from "@/modules/workspace/types"
 import type { Character, ImageGeneration, Setting } from "@/modules/canon/types"
 
@@ -122,6 +120,7 @@ function AssetEditorPane({
     : []
 
   const currentReferenceImage = selectedSubject?.referenceImageUrl
+  const currentReferenceGenerationId = selectedSubject?.referenceImageGenerationId
 
   const saveSubject = () => {
     if (!selectedSubject) return
@@ -151,10 +150,12 @@ function AssetEditorPane({
   const generateSubject = (mode: "generate" | "adjust") => {
     if (!selectedSubject) return
     startTransition(async () => {
+      const promote = mode === "generate" && !selectedSubject.referenceImageGenerationId
       if (kind === "character") {
         await generateCharacterImageAction({
           characterId: selectedSubject.id,
           mode,
+          promote,
           adjustments: editor.adjustments,
           name: editor.name,
           description: editor.description,
@@ -165,6 +166,7 @@ function AssetEditorPane({
         await generateSettingImageAction({
           settingId: selectedSubject.id,
           mode,
+          promote,
           adjustments: editor.adjustments,
           name: editor.name,
           description: editor.description,
@@ -172,7 +174,7 @@ function AssetEditorPane({
           continuityNotes: editor.continuityNotes,
         })
       }
-      toast.success(mode === "adjust" ? "Image adjusted" : "Image generated")
+      toast.success(getAssetStudioGenerationToast(mode, promote))
       router.refresh()
     })
   }
@@ -229,9 +231,7 @@ function AssetEditorPane({
             <h2 className="break-words text-2xl font-semibold tracking-tight">
               {selectedSubject?.name || `Untitled ${subjectTitle(kind)}`}
             </h2>
-            <p className="max-w-3xl text-sm text-muted-foreground">
-              Edit the canonical asset here, then generate image history directly against the subject instead of a separate sheet blob.
-            </p>
+            <p className="max-w-3xl text-sm text-muted-foreground">{getAssetStudioIntroCopy(Boolean(currentReferenceImage))}</p>
           </div>
           <div className="flex flex-wrap gap-2">
             <Button variant="outline" size="sm" className="rounded-xl" onClick={saveSubject} disabled={isPending || !selectedSubject}>
@@ -316,6 +316,9 @@ function AssetEditorPane({
                 Optional
               </Badge>
             </div>
+            <p className="mt-2 text-xs text-muted-foreground">
+              Adjust creates a candidate image and leaves the current reference unchanged until you promote it.
+            </p>
             <Textarea
               className="mt-3"
               value={editor.adjustments}
@@ -345,15 +348,19 @@ function AssetEditorPane({
             </div>
             <div className="overflow-hidden rounded-2xl border bg-muted/30">
               {currentReferenceImage ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={currentReferenceImage}
-                  alt={`${selectedSubject?.name ?? "subject"} reference`}
-                  className="h-80 w-full object-contain"
-                />
+                <div className="relative h-80 w-full">
+                  <Image
+                    src={currentReferenceImage}
+                    alt={`${selectedSubject?.name ?? "subject"} reference`}
+                    fill
+                    unoptimized
+                    sizes="100vw"
+                    className="object-contain"
+                  />
+                </div>
               ) : (
                 <div className="grid h-80 place-items-center p-8 text-center text-sm text-muted-foreground">
-                  Generate and promote an image to set the canonical reference.
+                  Generate an image, then use a history item to promote a candidate to the canonical reference.
                 </div>
               )}
             </div>
@@ -380,13 +387,25 @@ function AssetEditorPane({
                     {generation.prompt ? (
                       <p className="mt-2 line-clamp-4 break-words text-xs text-muted-foreground">{generation.prompt}</p>
                     ) : null}
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      <Badge
+                        variant={generation.id === currentReferenceGenerationId ? "secondary" : "outline"}
+                        className="rounded-md"
+                      >
+                        {getAssetStudioGenerationStatusLabel(generation, currentReferenceGenerationId)}
+                      </Badge>
+                    </div>
                     {generation.imageUrl ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
-                        src={generation.imageUrl}
-                        alt="Generated reference preview"
-                        className="mt-3 h-28 w-full rounded-xl border object-cover"
-                      />
+                      <div className="relative mt-3 h-28 w-full overflow-hidden rounded-xl border">
+                        <Image
+                          src={generation.imageUrl}
+                          alt="Generated reference preview"
+                          fill
+                          unoptimized
+                          sizes="100vw"
+                          className="object-cover"
+                        />
+                      </div>
                     ) : null}
                     <div className="mt-3 flex flex-wrap gap-2">
                       <Button
