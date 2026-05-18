@@ -746,7 +746,7 @@ export function BookStudio({ workspace, selectedBookId, decodability }: BookStud
             {selectedJobs.map((job) => (
               <div key={job.id} className="rounded-2xl border p-3">
                 <div className="flex items-center justify-between gap-2">
-                  <p className="font-medium capitalize">{job.step}</p>
+                  <p className="font-medium capitalize">{job.kind}</p>
                   <Badge variant="secondary" className="rounded-md">{job.status}</Badge>
                 </div>
                 <p className="mt-2 line-clamp-3 break-words text-xs text-muted-foreground">{job.prompt}</p>

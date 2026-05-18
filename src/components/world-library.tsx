@@ -2,13 +2,9 @@
 
 import * as React from "react"
 import Link from "next/link"
-import { useRouter } from "next/navigation"
 import { BookTextIcon, Layers3Icon, PlusIcon, SparklesIcon } from "lucide-react"
-import { toast } from "sonner"
 
-import { createWorldAction } from "@/app/actions"
 import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
 import type { BookWorkspaceView as BookWorkspace } from "@/modules/workspace/types"
 
 type WorldLibraryProps = {
@@ -24,22 +20,10 @@ function formatDate(value: string) {
 }
 
 export function WorldLibrary({ workspace }: WorldLibraryProps) {
-  const router = useRouter()
-  const [isPending, startTransition] = React.useTransition()
-
   const sortedWorlds = React.useMemo(
     () => [...workspace.worlds].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)),
     [workspace.worlds],
   )
-
-  const createWorld = () => {
-    startTransition(async () => {
-      const world = await createWorldAction({})
-      toast.success("World created")
-      router.push(`/worlds/${world.id}`)
-      router.refresh()
-    })
-  }
 
   return (
     <main className="mx-auto min-h-screen w-full max-w-7xl px-4 py-4 sm:px-6 lg:px-8">
@@ -60,10 +44,13 @@ export function WorldLibrary({ workspace }: WorldLibraryProps) {
               </p>
             </div>
             <div className="flex flex-wrap gap-2">
-              <Button className="rounded-xl" onClick={createWorld} disabled={isPending}>
+              <Link
+                href="/worlds/new"
+                className="inline-flex h-8 items-center gap-2 rounded-xl border border-transparent bg-primary px-3 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+              >
                 <PlusIcon className="size-4" aria-hidden="true" />
                 New World
-              </Button>
+              </Link>
               <Link
                 href="/books"
                 className="inline-flex h-8 items-center gap-2 rounded-xl border border-border bg-background px-3 text-sm font-medium transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"

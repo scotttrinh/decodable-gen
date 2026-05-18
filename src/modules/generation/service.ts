@@ -69,6 +69,8 @@ function makeJob(
   const timestamp = now()
   return {
     id: `job-${crypto.randomUUID()}`,
+    kind: step,
+    subject: { type: "book", id: bookId },
     bookId,
     step,
     model: getGenerationModelId(step),

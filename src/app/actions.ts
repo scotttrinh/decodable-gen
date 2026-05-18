@@ -38,6 +38,12 @@ import {
 } from "@/modules/style/service"
 import { runGenerationStep, runWizardPipeline } from "@/modules/generation/service"
 import { generatePageIllustration } from "@/modules/generation/page-illustration"
+import {
+  acceptBookPlan,
+  acceptWorldPlan,
+  generateBookPlan,
+  generateWorldPlan,
+} from "@/modules/creation/service"
 
 const styleFormSchema = z.object({
   styleId: z.string().optional(),
@@ -239,6 +245,44 @@ export async function generatePageIllustrationAction(input: unknown) {
   revalidatePath(`/books/${parsed.bookId}/pages/${parsed.pageId}`)
   revalidatePath(`/api/books/${parsed.bookId}/pdf`)
   return { ok: true }
+}
+
+export async function generateWorldPlanAction(input: unknown) {
+  const ws = getWorkspace()
+  return generateWorldPlan(ws, input)
+}
+
+export async function acceptWorldPlanAction(input: unknown) {
+  const ws = getWorkspace()
+  const result = acceptWorldPlan(ws, input)
+  revalidatePath("/")
+  revalidatePath("/worlds")
+  revalidatePath(`/worlds/${result.worldId}`)
+  revalidatePath(`/worlds/${result.worldId}/assets`)
+  return result
+}
+
+export async function generateBookPlanAction(input: unknown) {
+  const ws = getWorkspace()
+  return generateBookPlan(ws, input)
+}
+
+export async function acceptBookPlanAction(input: unknown) {
+  const ws = getWorkspace()
+  const result = await acceptBookPlan(ws, input)
+  revalidatePath("/")
+  revalidatePath("/books")
+  if (result.bookId) {
+    const snapshot = ws.bookSnapshot(result.bookId)
+    if (snapshot) {
+      revalidatePath(`/worlds/${snapshot.book.worldId}`)
+      revalidatePath(`/worlds/${snapshot.book.worldId}/assets`)
+    }
+    revalidatePath(`/books/${result.bookId}`)
+    revalidatePath(`/books/${result.bookId}/reader`)
+    revalidatePath(`/api/books/${result.bookId}/pdf`)
+  }
+  return result
 }
 
 const wizardCreateSchema = z.object({

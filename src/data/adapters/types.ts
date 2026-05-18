@@ -9,6 +9,8 @@ export const entityTypes = [
   "imageGeneration",
   "illustration",
   "generationJob",
+  "creationCommand",
+  "creationEvent",
   "migration",
   "style",
 ] as const

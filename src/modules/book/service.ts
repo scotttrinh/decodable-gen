@@ -240,6 +240,8 @@ export function createVersionFromDraft(
   }
   workspace.generationJobs.upsert({
     id: `job-${crypto.randomUUID()}`,
+    kind: "finalize",
+    subject: { type: "book", id: bookId },
     bookId,
     step: "finalize",
     model: "system/version",

@@ -5,6 +5,7 @@ import type { Book, Draft, Page, Version } from "@/modules/book/types"
 import type { Character, ImageGeneration, Setting } from "@/modules/canon/types"
 import type { GenerationJob, Illustration } from "@/modules/generation/types"
 import type { Style } from "@/modules/style/types"
+import type { CreationCommand, CreationEvent } from "@/modules/creation/types"
 
 import {
   createWorldRepository,
@@ -38,6 +39,12 @@ import {
   createStyleRepository,
   type StyleRepository,
 } from "@/modules/style/repository"
+import {
+  createCreationCommandRepository,
+  createCreationEventRepository,
+  type CreationCommandRepository,
+  type CreationEventRepository,
+} from "@/modules/creation/repository"
 
 import type { BookWorkspaceView, WorkspaceSnapshot } from "@/modules/workspace/types"
 import { seedWorkspace } from "@/modules/workspace/seed"
@@ -55,6 +62,8 @@ export interface Workspace {
   imageGenerations: ImageGenerationRepository
   illustrations: IllustrationRepository
   generationJobs: GenerationJobRepository
+  creationCommands: CreationCommandRepository
+  creationEvents: CreationEventRepository
   styles: StyleRepository
   ensureSeeded(force?: boolean): void
   snapshot(): WorkspaceSnapshot
@@ -98,6 +107,8 @@ export function createWorkspace(adapter: PersistenceAdapter): Workspace {
     imageGenerations: createImageGenerationRepository(adapter),
     illustrations: createIllustrationRepository(adapter),
     generationJobs: createGenerationJobRepository(adapter),
+    creationCommands: createCreationCommandRepository(adapter),
+    creationEvents: createCreationEventRepository(adapter),
     styles: createStyleRepository(adapter),
   }
 
@@ -121,6 +132,8 @@ export function createWorkspace(adapter: PersistenceAdapter): Workspace {
       imageGenerations: repos.imageGenerations.findAll(),
       illustrations: repos.illustrations.findAll(),
       generationJobs: repos.generationJobs.findAll(),
+      creationCommands: repos.creationCommands.findAll(),
+      creationEvents: repos.creationEvents.findAll(),
       styles: repos.styles.findAll(),
     }
   }
@@ -197,4 +210,6 @@ export type {
   GenerationJob,
   Illustration,
   Style,
+  CreationCommand,
+  CreationEvent,
 }
